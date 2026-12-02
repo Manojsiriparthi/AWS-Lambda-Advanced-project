@@ -28,7 +28,7 @@ Environment:
   TF_STATE_REGION   Backend bucket region (default: AWS_REGION).
 
 Requirements:
-  AWS credentials with access to the target account, Node.js 18+, and Python 3
+  AWS credentials with access to the target account, Node.js 22.12+, and Python 3
   with pip. Missing AWS CLI v2 or Terraform >= 1.11.0 are installed by the
   companion install-aws-tools.sh script.
 EOF
@@ -47,11 +47,13 @@ ensure_node() {
   require_command node
   require_command npm
 
-  local output major
+  local output major minor
   output="$(node --version)"
-  [[ "$output" =~ ^v([0-9]+)\. ]] || die "Could not parse Node.js version: $output"
+  [[ "$output" =~ ^v([0-9]+)\.([0-9]+)\. ]] || die "Could not parse Node.js version: $output"
   major="${BASH_REMATCH[1]}"
-  (( major >= 18 )) || die "Node.js 18 or newer is required; found $output."
+  minor="${BASH_REMATCH[2]}"
+  (( major > 22 || (major == 22 && minor >= 12) )) ||
+    die "Node.js 22.12 or newer is required by Vite; found $output."
   printf 'Node.js: %s\n' "$output"
 }
 
