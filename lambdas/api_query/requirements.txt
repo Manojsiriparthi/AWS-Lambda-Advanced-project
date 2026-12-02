@@ -1,0 +1,4 @@
+# Pure-Python PostgreSQL driver - no native wheels, bundles cleanly
+# into the Lambda zip. Install into pkg/ with:
+#   pip install --target pkg -r requirements.txt
+pg8000==1.31.2
