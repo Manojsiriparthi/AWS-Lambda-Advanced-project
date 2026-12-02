@@ -160,7 +160,7 @@ def _score(txn):
 
     body = json.dumps({
         "messages": [
-            {"role": "user", "content": user_msg}
+            {"role": "user", "content": [{"text": user_msg}]}
         ],
         "system": [{"text": _SYSTEM_PROMPT}],
         "inferenceConfig": {
