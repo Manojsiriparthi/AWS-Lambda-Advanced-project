@@ -119,10 +119,9 @@ resource "aws_lambda_function" "api_query" {
   runtime          = "python3.13"
   handler          = "handler.handler"
 
-  memory_size                    = var.memory_mb
-  timeout                        = var.timeout_seconds
-  publish                        = true
-  reserved_concurrent_executions = var.reserved_concurrency
+  memory_size = var.memory_mb
+  timeout     = var.timeout_seconds
+  publish     = true
 
   vpc_config {
     subnet_ids         = var.private_app_subnet_ids
@@ -375,10 +374,9 @@ resource "aws_lambda_function" "api_action" {
   runtime          = "python3.13"
   handler          = "handler.handler"
 
-  memory_size                    = var.memory_mb
-  timeout                        = 20
-  publish                        = true
-  reserved_concurrent_executions = var.reserved_concurrency
+  memory_size = var.memory_mb
+  timeout     = 20
+  publish     = true
 
   vpc_config {
     subnet_ids         = var.private_app_subnet_ids
@@ -549,10 +547,9 @@ resource "aws_lambda_function" "tx_processor" {
   runtime          = "python3.13"
   handler          = "handler.handler"
 
-  memory_size                    = var.processor_memory_mb
-  timeout                        = 120
-  publish                        = true
-  reserved_concurrent_executions = var.processor_reserved_concurrency
+  memory_size = var.processor_memory_mb
+  timeout     = 120
+  publish     = true
 
   vpc_config {
     subnet_ids         = var.private_app_subnet_ids
@@ -617,7 +614,7 @@ resource "aws_lambda_event_source_mapping" "sqs" {
 #
 # Errors     > 0  -> any failure reaching Bedrock or RDS
 # Duration   p95 > 100s -> approaching 120s timeout
-# Throttles  > 0  -> reserved_concurrency=5 ceiling hit
+# Throttles  > 0  -> invocations throttled by available account capacity or another AWS limit
 ###############################################################################
 
 resource "aws_sns_topic" "processor_alarms" {
