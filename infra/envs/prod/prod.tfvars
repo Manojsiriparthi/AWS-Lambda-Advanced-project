@@ -26,7 +26,7 @@ cognito_deletion_protection = "ACTIVE"
 # Cost / size
 aurora_min_capacity                   = 0.5
 aurora_max_capacity                   = 4
-lambda_reserved_concurrency_processor = 10
+lambda_reserved_concurrency_processor = 5
 
 # Alerts: supply an address monitored by the production operators.
 alarm_email = ""

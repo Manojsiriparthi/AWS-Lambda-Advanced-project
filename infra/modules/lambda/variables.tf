@@ -138,7 +138,7 @@ variable "bedrock_embedding_model_id" {
 variable "processor_reserved_concurrency" {
   description = "Reserved concurrency for tx-processor - caps cost during 5k-batch load."
   type        = number
-  default     = 10
+  default     = 5
 }
 
 variable "processor_memory_mb" {

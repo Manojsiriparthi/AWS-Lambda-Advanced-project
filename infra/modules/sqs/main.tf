@@ -81,7 +81,7 @@ resource "aws_sqs_queue" "dlq" {
 #   so a slow Bedrock call never causes double-processing.
 #
 # max_receive_count = 3: transient Bedrock throttles get 2 retries before
-# DLQ. The Lambda's reserved_concurrency (10) means at most 10 messages
+# DLQ. The Lambda's reserved_concurrency (5) means at most 5 messages
 # in-flight at once — well within RDS Proxy connection limits.
 ###############################################################################
 
