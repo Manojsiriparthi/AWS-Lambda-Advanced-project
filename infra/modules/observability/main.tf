@@ -44,10 +44,10 @@ resource "aws_cloudwatch_metric_alarm" "api_query_errors" {
   threshold           = 1
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions = { FunctionName = var.api_query_function_name, Resource = var.api_query_alias_arn }
-  alarm_actions = [aws_sns_topic.alarms.arn]
-  ok_actions    = [aws_sns_topic.alarms.arn]
-  tags          = local.common_tags
+  dimensions          = { FunctionName = var.api_query_function_name, Resource = var.api_query_alias_arn }
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+  tags                = local.common_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "api_query_duration" {
@@ -61,9 +61,9 @@ resource "aws_cloudwatch_metric_alarm" "api_query_duration" {
   threshold           = 8000
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions = { FunctionName = var.api_query_function_name, Resource = var.api_query_alias_arn }
-  alarm_actions = [aws_sns_topic.alarms.arn]
-  tags          = local.common_tags
+  dimensions          = { FunctionName = var.api_query_function_name, Resource = var.api_query_alias_arn }
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  tags                = local.common_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "api_query_throttles" {
@@ -77,9 +77,9 @@ resource "aws_cloudwatch_metric_alarm" "api_query_throttles" {
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions = { FunctionName = var.api_query_function_name, Resource = var.api_query_alias_arn }
-  alarm_actions = [aws_sns_topic.alarms.arn]
-  tags          = local.common_tags
+  dimensions          = { FunctionName = var.api_query_function_name, Resource = var.api_query_alias_arn }
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  tags                = local.common_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "api_action_errors" {
@@ -93,10 +93,10 @@ resource "aws_cloudwatch_metric_alarm" "api_action_errors" {
   threshold           = 1
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions = { FunctionName = var.api_action_function_name, Resource = var.api_action_alias_arn }
-  alarm_actions = [aws_sns_topic.alarms.arn]
-  ok_actions    = [aws_sns_topic.alarms.arn]
-  tags          = local.common_tags
+  dimensions          = { FunctionName = var.api_action_function_name, Resource = var.api_action_alias_arn }
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+  tags                = local.common_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "api_action_duration" {
@@ -110,9 +110,9 @@ resource "aws_cloudwatch_metric_alarm" "api_action_duration" {
   threshold           = 15000
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions = { FunctionName = var.api_action_function_name, Resource = var.api_action_alias_arn }
-  alarm_actions = [aws_sns_topic.alarms.arn]
-  tags          = local.common_tags
+  dimensions          = { FunctionName = var.api_action_function_name, Resource = var.api_action_alias_arn }
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  tags                = local.common_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "api_action_throttles" {
@@ -126,9 +126,9 @@ resource "aws_cloudwatch_metric_alarm" "api_action_throttles" {
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions = { FunctionName = var.api_action_function_name, Resource = var.api_action_alias_arn }
-  alarm_actions = [aws_sns_topic.alarms.arn]
-  tags          = local.common_tags
+  dimensions          = { FunctionName = var.api_action_function_name, Resource = var.api_action_alias_arn }
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  tags                = local.common_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "tx_processor_errors" {
@@ -142,10 +142,10 @@ resource "aws_cloudwatch_metric_alarm" "tx_processor_errors" {
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions = { FunctionName = var.tx_processor_function_name, Resource = var.tx_processor_alias_arn }
-  alarm_actions = [aws_sns_topic.alarms.arn]
-  ok_actions    = [aws_sns_topic.alarms.arn]
-  tags          = local.common_tags
+  dimensions          = { FunctionName = var.tx_processor_function_name, Resource = var.tx_processor_alias_arn }
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+  tags                = local.common_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "tx_processor_duration" {
@@ -159,9 +159,9 @@ resource "aws_cloudwatch_metric_alarm" "tx_processor_duration" {
   threshold           = 100000
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions = { FunctionName = var.tx_processor_function_name, Resource = var.tx_processor_alias_arn }
-  alarm_actions = [aws_sns_topic.alarms.arn]
-  tags          = local.common_tags
+  dimensions          = { FunctionName = var.tx_processor_function_name, Resource = var.tx_processor_alias_arn }
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  tags                = local.common_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "tx_processor_throttles" {
@@ -175,9 +175,9 @@ resource "aws_cloudwatch_metric_alarm" "tx_processor_throttles" {
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions = { FunctionName = var.tx_processor_function_name, Resource = var.tx_processor_alias_arn }
-  alarm_actions = [aws_sns_topic.alarms.arn]
-  tags          = local.common_tags
+  dimensions          = { FunctionName = var.tx_processor_function_name, Resource = var.tx_processor_alias_arn }
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  tags                = local.common_tags
 }
 
 resource "aws_cloudwatch_metric_alarm" "tx_processor_concurrent" {
@@ -191,9 +191,9 @@ resource "aws_cloudwatch_metric_alarm" "tx_processor_concurrent" {
   threshold           = 9
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
-  dimensions = { FunctionName = var.tx_processor_function_name, Resource = var.tx_processor_alias_arn }
-  alarm_actions = [aws_sns_topic.alarms.arn]
-  tags          = local.common_tags
+  dimensions          = { FunctionName = var.tx_processor_function_name, Resource = var.tx_processor_alias_arn }
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  tags                = local.common_tags
 }
 
 ###############################################################################
@@ -212,7 +212,7 @@ resource "aws_cloudwatch_metric_alarm" "sqs_queue_depth" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { QueueName = var.sqs_queue_name }
+  dimensions    = { QueueName = var.sqs_queue_name }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -229,7 +229,7 @@ resource "aws_cloudwatch_metric_alarm" "sqs_oldest_message" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { QueueName = var.sqs_queue_name }
+  dimensions    = { QueueName = var.sqs_queue_name }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -246,7 +246,7 @@ resource "aws_cloudwatch_metric_alarm" "dlq_depth" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { QueueName = var.dlq_name }
+  dimensions    = { QueueName = var.dlq_name }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -263,7 +263,7 @@ resource "aws_cloudwatch_metric_alarm" "dlq_age" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { QueueName = var.dlq_name }
+  dimensions    = { QueueName = var.dlq_name }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -284,7 +284,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_cpu" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { DBClusterIdentifier = var.rds_cluster_id }
+  dimensions    = { DBClusterIdentifier = var.rds_cluster_id }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -301,7 +301,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_connections" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { DBClusterIdentifier = var.rds_cluster_id }
+  dimensions    = { DBClusterIdentifier = var.rds_cluster_id }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -318,7 +318,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_replica_lag" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { DBClusterIdentifier = var.rds_cluster_id }
+  dimensions    = { DBClusterIdentifier = var.rds_cluster_id }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -335,7 +335,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_memory" {
   comparison_operator = "LessThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { DBClusterIdentifier = var.rds_cluster_id }
+  dimensions    = { DBClusterIdentifier = var.rds_cluster_id }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -352,7 +352,7 @@ resource "aws_cloudwatch_metric_alarm" "rds_deadlocks" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { DBClusterIdentifier = var.rds_cluster_id }
+  dimensions    = { DBClusterIdentifier = var.rds_cluster_id }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -377,7 +377,7 @@ resource "aws_cloudwatch_metric_alarm" "bedrock_client_errors" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { ModelId = "us.amazon.nova-pro-v1:0" }
+  dimensions    = { ModelId = "us.amazon.nova-pro-v1:0" }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -394,7 +394,7 @@ resource "aws_cloudwatch_metric_alarm" "bedrock_server_errors" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { ModelId = "us.amazon.nova-pro-v1:0" }
+  dimensions    = { ModelId = "us.amazon.nova-pro-v1:0" }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -411,7 +411,7 @@ resource "aws_cloudwatch_metric_alarm" "bedrock_throttles" {
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
 
-  dimensions = { ModelId = "us.amazon.nova-pro-v1:0" }
+  dimensions    = { ModelId = "us.amazon.nova-pro-v1:0" }
   alarm_actions = [aws_sns_topic.alarms.arn]
   tags          = local.common_tags
 }
@@ -530,7 +530,7 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
           period = 300, stat = "Sum", view = "timeSeries"
           metrics = [
             ["AWS/Lambda", "Invocations", "FunctionName", var.tx_processor_function_name, "Resource", var.tx_processor_alias_arn],
-            ["AWS/Lambda", "Errors",      "FunctionName", var.tx_processor_function_name, "Resource", var.tx_processor_alias_arn, { color = "#d62728" }]
+            ["AWS/Lambda", "Errors", "FunctionName", var.tx_processor_function_name, "Resource", var.tx_processor_alias_arn, { color = "#d62728" }]
           ]
         }
       },
@@ -542,7 +542,7 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
           title  = "Bedrock Token Usage"
           period = 300, stat = "Sum", view = "timeSeries"
           metrics = [
-            ["FraudLens/GenAI", "BedrockInputTokens",  { label = "Input tokens" }],
+            ["FraudLens/GenAI", "BedrockInputTokens", { label = "Input tokens" }],
             ["FraudLens/GenAI", "BedrockOutputTokens", { label = "Output tokens", color = "#2ca02c" }]
           ]
         }
@@ -567,7 +567,7 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
           title  = "Bedrock Throttles + Guardrail Blocks"
           period = 300, stat = "Sum", view = "timeSeries"
           metrics = [
-            ["AWS/Bedrock", "InvocationThrottles",  "ModelId", "us.amazon.nova-pro-v1:0", { label = "Throttles" }],
+            ["AWS/Bedrock", "InvocationThrottles", "ModelId", "us.amazon.nova-pro-v1:0", { label = "Throttles" }],
             ["AWS/Bedrock", "GuardrailIntervention", { label = "Guardrail blocks", color = "#d62728" }]
           ]
         }
@@ -593,7 +593,7 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
           period = 60, stat = "Maximum", view = "timeSeries"
           metrics = [
             ["AWS/Lambda", "ConcurrentExecutions", "FunctionName", var.tx_processor_function_name, { label = "tx-processor" }],
-            ["AWS/Lambda", "ConcurrentExecutions", "FunctionName", var.api_query_function_name,    { label = "api-query" }]
+            ["AWS/Lambda", "ConcurrentExecutions", "FunctionName", var.api_query_function_name, { label = "api-query" }]
           ]
         }
       },
@@ -605,7 +605,7 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
           title  = "RDS CPU % + Connections"
           period = 300, stat = "Average", view = "timeSeries"
           metrics = [
-            ["AWS/RDS", "CPUUtilization",    "DBClusterIdentifier", var.rds_cluster_id, { label = "CPU %" }],
+            ["AWS/RDS", "CPUUtilization", "DBClusterIdentifier", var.rds_cluster_id, { label = "CPU %" }],
             ["AWS/RDS", "DatabaseConnections", "DBClusterIdentifier", var.rds_cluster_id, { yAxis = "right", label = "Connections" }]
           ]
         }
@@ -627,7 +627,7 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "alarm", x = 8, y = 19, width = 16, height = 6,
         properties = {
-          title  = "All Alarms Overview"
+          title = "All Alarms Overview"
           alarms = [
             "arn:aws:cloudwatch:${var.region}:*:alarm:${var.name_prefix}-dlq-not-empty",
             "arn:aws:cloudwatch:${var.region}:*:alarm:${var.name_prefix}-tx-processor-errors",

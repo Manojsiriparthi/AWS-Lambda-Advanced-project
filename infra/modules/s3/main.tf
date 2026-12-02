@@ -196,6 +196,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "audit" {
     id     = "audit-noncurrent-versions"
     status = "Enabled"
 
+    filter {}
+
     noncurrent_version_expiration {
       noncurrent_days = 365
     }
@@ -490,7 +492,11 @@ resource "aws_iam_role_policy_attachment" "replication" {
 }
 
 resource "aws_s3_bucket_replication_configuration" "web" {
-  depends_on = [aws_s3_bucket_versioning.web]
+  depends_on = [
+    aws_s3_bucket_versioning.web,
+    aws_s3_bucket_versioning.web_dr,
+    aws_iam_role_policy_attachment.replication,
+  ]
 
   role   = aws_iam_role.replication.arn
   bucket = aws_s3_bucket.web.id
@@ -537,15 +543,15 @@ resource "aws_cloudfront_distribution" "web" {
   is_ipv6_enabled = true
 
   origin {
-    origin_id                  = "web-primary"
-    domain_name                = aws_s3_bucket.web.regional_domain_name
-    origin_access_control_id   = aws_cloudfront_origin_access_control.web.id
+    origin_id                = "web-primary"
+    domain_name              = aws_s3_bucket.web.bucket_regional_domain_name
+    origin_access_control_id = aws_cloudfront_origin_access_control.web.id
   }
 
   origin {
-    origin_id                  = "web-dr"
-    domain_name                = aws_s3_bucket.web_dr.regional_domain_name
-    origin_access_control_id   = aws_cloudfront_origin_access_control.web.id
+    origin_id                = "web-dr"
+    domain_name              = aws_s3_bucket.web_dr.bucket_regional_domain_name
+    origin_access_control_id = aws_cloudfront_origin_access_control.web.id
   }
 
   origin_group {

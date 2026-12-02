@@ -60,22 +60,28 @@ resource "aws_iam_role_policy" "least" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "ReadDatabaseSecret"
-        Effect = "Allow"
-        Action = ["secretsmanager:GetSecretValue"]
+        Sid      = "ReadDatabaseSecret"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
         Resource = [var.rds_master_secret_arn]
       },
       {
-        Sid    = "DecryptDatabaseSecret"
-        Effect = "Allow"
-        Action = ["kms:Decrypt"]
+        Sid      = "DecryptDatabaseSecret"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
         Resource = [var.db_secret_kms_key_arn]
       },
       {
-        Sid    = "WriteOwnLogs"
-        Effect = "Allow"
-        Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Sid      = "WriteOwnLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = ["${aws_cloudwatch_log_group.api_query.arn}:*"]
+      },
+      {
+        Sid      = "WriteXRayTraces"
+        Effect   = "Allow"
+        Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+        Resource = ["*"]
       }
     ]
   })
@@ -113,9 +119,10 @@ resource "aws_lambda_function" "api_query" {
   runtime          = "python3.13"
   handler          = "handler.handler"
 
-  memory_size = var.memory_mb
-  timeout      = var.timeout_seconds
-  publish      = true
+  memory_size                    = var.memory_mb
+  timeout                        = var.timeout_seconds
+  publish                        = true
+  reserved_concurrent_executions = var.reserved_concurrency
 
   vpc_config {
     subnet_ids         = var.private_app_subnet_ids
@@ -124,11 +131,11 @@ resource "aws_lambda_function" "api_query" {
 
   environment {
     variables = {
-      DB_PROXY_HOST = var.rds_proxy_endpoint
-      DB_NAME       = var.db_name
-      DB_SECRET_ARN = var.rds_master_secret_arn
+      DB_PROXY_HOST  = var.rds_proxy_endpoint
+      DB_NAME        = var.db_name
+      DB_SECRET_ARN  = var.rds_master_secret_arn
       ALLOWED_ORIGIN = var.allowed_origin
-      ENVIRONMENT   = var.environment
+      ENVIRONMENT    = var.environment
     }
   }
 
@@ -170,12 +177,6 @@ resource "aws_lambda_alias" "live" {
 # behind the proxy never sees more than 5 parallel readers. Spikes queue
 # at API Gateway instead of melting the database.
 ###############################################################################
-
-resource "aws_lambda_concurrency_config" "api_query" {
-  function_name = aws_lambda_function.api_query.function_name
-
-  reserved_concurrent_executions = var.reserved_concurrency
-}
 
 ###############################################################################
 # MONITORING - SNS topic + three alarms on the alias's metrics
@@ -275,14 +276,6 @@ resource "aws_cloudwatch_metric_alarm" "throttles" {
 # a test version published by mistake cannot serve traffic.
 ###############################################################################
 
-resource "aws_lambda_permission" "api_gw" {
-  statement_id  = "AllowExecutionFromHttpApiLiveAlias"
-  action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_alias.live.arn
-  principal     = "apigateway.amazonaws.com"
-  source_arn    = "${var.api_execution_arn}/*/*"
-}
-
 ###############################################################################
 # API-ACTION FUNCTION
 #
@@ -340,28 +333,34 @@ resource "aws_iam_role_policy" "action_least" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "ReadDatabaseSecret"
-        Effect = "Allow"
-        Action = ["secretsmanager:GetSecretValue"]
+        Sid      = "ReadDatabaseSecret"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
         Resource = [var.rds_master_secret_arn]
       },
       {
-        Sid    = "DecryptDatabaseSecret"
-        Effect = "Allow"
-        Action = ["kms:Decrypt"]
+        Sid      = "DecryptDatabaseSecret"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
         Resource = [var.db_secret_kms_key_arn]
       },
       {
-        Sid    = "PutRawBatch"
-        Effect = "Allow"
-        Action = ["s3:PutObject"]
+        Sid      = "PutRawBatch"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
         Resource = ["${var.data_bucket_arn}/raw-transactions/*"]
       },
       {
-        Sid    = "WriteOwnLogs"
-        Effect = "Allow"
-        Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Sid      = "WriteOwnLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = ["${aws_cloudwatch_log_group.api_action.arn}:*"]
+      },
+      {
+        Sid      = "WriteXRayTraces"
+        Effect   = "Allow"
+        Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+        Resource = ["*"]
       }
     ]
   })
@@ -376,9 +375,10 @@ resource "aws_lambda_function" "api_action" {
   runtime          = "python3.13"
   handler          = "handler.handler"
 
-  memory_size = var.memory_mb
-  timeout     = 20
-  publish     = true
+  memory_size                    = var.memory_mb
+  timeout                        = 20
+  publish                        = true
+  reserved_concurrent_executions = var.reserved_concurrency
 
   vpc_config {
     subnet_ids         = var.private_app_subnet_ids
@@ -417,19 +417,6 @@ resource "aws_lambda_alias" "action_live" {
   description      = "Production traffic (admin decision + inject)"
   function_name    = aws_lambda_function.api_action.function_name
   function_version = aws_lambda_function.api_action.version
-}
-
-resource "aws_lambda_concurrency_config" "api_action" {
-  function_name                  = aws_lambda_function.api_action.function_name
-  reserved_concurrent_executions = var.reserved_concurrency
-}
-
-resource "aws_lambda_permission" "action_api_gw" {
-  statement_id  = "AllowExecutionFromHttpApiActionAlias"
-  action        = "lambda:InvokeFunction"
-  function_name = aws_lambda_alias.action_live.arn
-  principal     = "apigateway.amazonaws.com"
-  source_arn    = "${var.api_execution_arn}/*/*"
 }
 
 ###############################################################################
@@ -491,27 +478,27 @@ resource "aws_iam_role_policy" "processor_least" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "ReadRawTransaction"
-        Effect = "Allow"
-        Action = ["s3:GetObject"]
+        Sid      = "ReadRawTransaction"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
         Resource = ["${var.data_bucket_arn}/raw-transactions/*"]
       },
       {
-        Sid    = "WriteAuditLog"
-        Effect = "Allow"
-        Action = ["s3:PutObject"]
+        Sid      = "WriteAuditLog"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
         Resource = ["${var.audit_bucket_arn}/ai-outputs/*"]
       },
       {
-        Sid    = "ReadDatabaseSecret"
-        Effect = "Allow"
-        Action = ["secretsmanager:GetSecretValue"]
+        Sid      = "ReadDatabaseSecret"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
         Resource = [var.rds_master_secret_arn]
       },
       {
-        Sid    = "DecryptDatabaseSecret"
-        Effect = "Allow"
-        Action = ["kms:Decrypt"]
+        Sid      = "DecryptDatabaseSecret"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
         Resource = [var.db_secret_kms_key_arn]
       },
       {
@@ -521,26 +508,33 @@ resource "aws_iam_role_policy" "processor_least" {
           "sqs:ReceiveMessage",
           "sqs:DeleteMessage",
           "sqs:GetQueueAttributes",
+          "sqs:ChangeMessageVisibility",
         ]
         Resource = [var.sqs_queue_arn]
       },
       {
-        Sid    = "DecryptSQSMessages"
-        Effect = "Allow"
-        Action = ["kms:Decrypt"]
+        Sid      = "DecryptSQSMessages"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
         Resource = [var.sqs_kms_key_arn]
       },
       {
-        Sid    = "BedrockPlaceholder"
-        Effect = "Allow"
-        Action = ["bedrock:InvokeModel"]
+        Sid      = "InvokeBedrockModels"
+        Effect   = "Allow"
+        Action   = ["bedrock:InvokeModel"]
         Resource = ["*"]
       },
       {
-        Sid    = "WriteOwnLogs"
-        Effect = "Allow"
-        Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Sid      = "WriteOwnLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = ["${aws_cloudwatch_log_group.tx_processor.arn}:*"]
+      },
+      {
+        Sid      = "WriteXRayTraces"
+        Effect   = "Allow"
+        Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+        Resource = ["*"]
       }
     ]
   })
@@ -555,9 +549,10 @@ resource "aws_lambda_function" "tx_processor" {
   runtime          = "python3.13"
   handler          = "handler.handler"
 
-  memory_size = var.processor_memory_mb
-  timeout     = 120
-  publish     = true
+  memory_size                    = var.processor_memory_mb
+  timeout                        = 120
+  publish                        = true
+  reserved_concurrent_executions = var.processor_reserved_concurrency
 
   vpc_config {
     subnet_ids         = var.private_app_subnet_ids
@@ -566,15 +561,15 @@ resource "aws_lambda_function" "tx_processor" {
 
   environment {
     variables = {
-      DB_PROXY_HOST   = var.rds_proxy_endpoint
-      DB_NAME         = var.db_name
-      DB_SECRET_ARN   = var.rds_master_secret_arn
-      AUDIT_BUCKET    = var.audit_bucket_name
-      BEDROCK_MODEL   = var.bedrock_model_id
-      EMBEDDING_MODEL = var.bedrock_embedding_model_id
-      GUARDRAIL_ID    = var.guardrail_id
+      DB_PROXY_HOST     = var.rds_proxy_endpoint
+      DB_NAME           = var.db_name
+      DB_SECRET_ARN     = var.rds_master_secret_arn
+      AUDIT_BUCKET      = var.audit_bucket_name
+      BEDROCK_MODEL     = var.bedrock_model_id
+      EMBEDDING_MODEL   = var.bedrock_embedding_model_id
+      GUARDRAIL_ID      = var.guardrail_id
       GUARDRAIL_VERSION = var.guardrail_version
-      ENVIRONMENT     = var.environment
+      ENVIRONMENT       = var.environment
     }
   }
 
@@ -601,12 +596,7 @@ resource "aws_lambda_alias" "processor_live" {
   function_version = aws_lambda_function.tx_processor.version
 }
 
-resource "aws_lambda_concurrency_config" "tx_processor" {
-  function_name                  = aws_lambda_function.tx_processor.function_name
-  reserved_concurrent_executions = var.processor_reserved_concurrency
-}
-
-resource "aws_lambda_event_invoke_config" "tx_processor" {
+resource "aws_lambda_function_event_invoke_config" "tx_processor" {
   function_name                = aws_lambda_function.tx_processor.function_name
   maximum_retry_attempts       = 0
   maximum_event_age_in_seconds = 300
@@ -795,27 +785,27 @@ resource "aws_iam_role_policy" "dlq_least" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "ReadFailedTransactionFile"
-        Effect = "Allow"
-        Action = ["s3:GetObject"]
+        Sid      = "ReadFailedTransactionFile"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
         Resource = ["${var.data_bucket_arn}/raw-transactions/*"]
       },
       {
-        Sid    = "WriteFailureAudit"
-        Effect = "Allow"
-        Action = ["s3:PutObject"]
+        Sid      = "WriteFailureAudit"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
         Resource = ["${var.audit_bucket_arn}/dlq-failures/*"]
       },
       {
-        Sid    = "ReadDatabaseSecret"
-        Effect = "Allow"
-        Action = ["secretsmanager:GetSecretValue"]
+        Sid      = "ReadDatabaseSecret"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
         Resource = [var.rds_master_secret_arn]
       },
       {
-        Sid    = "DecryptSecrets"
-        Effect = "Allow"
-        Action = ["kms:Decrypt"]
+        Sid      = "DecryptSecrets"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
         Resource = [var.db_secret_kms_key_arn, var.sqs_kms_key_arn]
       },
       {
@@ -825,14 +815,21 @@ resource "aws_iam_role_policy" "dlq_least" {
           "sqs:ReceiveMessage",
           "sqs:DeleteMessage",
           "sqs:GetQueueAttributes",
+          "sqs:ChangeMessageVisibility",
         ]
         Resource = [var.dlq_arn]
       },
       {
-        Sid    = "WriteOwnLogs"
-        Effect = "Allow"
-        Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Sid      = "WriteOwnLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = ["${aws_cloudwatch_log_group.dlq_handler.arn}:*"]
+      },
+      {
+        Sid      = "WriteXRayTraces"
+        Effect   = "Allow"
+        Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+        Resource = ["*"]
       }
     ]
   })
@@ -956,49 +953,55 @@ resource "aws_iam_role_policy" "trainer_least" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "ListTrainingData"
-        Effect = "Allow"
-        Action = ["s3:ListBucket"]
+        Sid      = "ListTrainingData"
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
         Resource = [var.data_bucket_arn]
         Condition = {
           StringLike = { "s3:prefix" = ["training-data/*"] }
         }
       },
       {
-        Sid    = "ReadTrainingSamples"
-        Effect = "Allow"
-        Action = ["s3:GetObject"]
+        Sid      = "ReadTrainingSamples"
+        Effect   = "Allow"
+        Action   = ["s3:GetObject"]
         Resource = ["${var.data_bucket_arn}/training-data/*"]
       },
       {
-        Sid    = "WriteRunSummary"
-        Effect = "Allow"
-        Action = ["s3:PutObject"]
+        Sid      = "WriteRunSummary"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
         Resource = ["${var.audit_bucket_arn}/training-runs/*"]
       },
       {
-        Sid    = "ReadDatabaseSecret"
-        Effect = "Allow"
-        Action = ["secretsmanager:GetSecretValue"]
+        Sid      = "ReadDatabaseSecret"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
         Resource = [var.rds_master_secret_arn]
       },
       {
-        Sid    = "DecryptSecrets"
-        Effect = "Allow"
-        Action = ["kms:Decrypt"]
+        Sid      = "DecryptSecrets"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
         Resource = [var.db_secret_kms_key_arn]
       },
       {
-        Sid    = "InvokeTitanEmbed"
-        Effect = "Allow"
-        Action = ["bedrock:InvokeModel"]
+        Sid      = "InvokeTitanEmbed"
+        Effect   = "Allow"
+        Action   = ["bedrock:InvokeModel"]
         Resource = ["*"]
       },
       {
-        Sid    = "WriteOwnLogs"
-        Effect = "Allow"
-        Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Sid      = "WriteOwnLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = ["${aws_cloudwatch_log_group.trainer.arn}:*"]
+      },
+      {
+        Sid      = "WriteXRayTraces"
+        Effect   = "Allow"
+        Action   = ["xray:PutTraceSegments", "xray:PutTelemetryRecords"]
+        Resource = ["*"]
       }
     ]
   })

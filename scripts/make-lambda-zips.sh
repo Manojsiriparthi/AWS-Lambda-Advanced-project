@@ -11,7 +11,9 @@ for fn in api_query api_action tx_processor dlq_handler trainer; do
   PKG="$DIR/pkg"
   echo "==> $fn"
   mkdir -p "$PKG"
-  cp "$DIR"/*.py "$PKG"/ 2>/dev/null || true
+  if [[ "$fn" == "tx_processor" || "$fn" == "dlq_handler" ]]; then
+    cp "$ROOT/lambdas/api_query/pkg/db.py" "$PKG/db.py"
+  fi
   pip install --target "$PKG" --upgrade -r "$DIR/requirements.txt" -q
   echo "    done: $PKG"
 done

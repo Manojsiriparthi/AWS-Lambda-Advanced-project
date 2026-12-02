@@ -19,28 +19,9 @@ variable "tags" {
   default     = {}
 }
 
-variable "region" {
-  description = "AWS region (used to construct model ARNs)."
-  type        = string
-  default     = "us-east-1"
-}
-
 variable "account_id" {
   description = "AWS account ID."
   type        = string
-}
-
-# Which models each role may call (principle of least privilege).
-variable "scoring_model_id" {
-  description = "Nova Pro model ID for transaction scoring."
-  type        = string
-  default     = "us.amazon.nova-pro-v1:0"
-}
-
-variable "embedding_model_id" {
-  description = "Titan embed model ID."
-  type        = string
-  default     = "amazon.titan-embed-text-v2:0"
 }
 
 variable "audit_bucket_arn" {

@@ -1,0 +1,121 @@
+name: Infrastructure CI/CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "Choose an infrastructure operation"
+        type: choice
+        required: true
+        default: plan
+        options:
+          - plan
+          - apply
+          - destroy
+      confirm_destroy:
+        description: "For destroy only, type DESTROY-PRODUCTION"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-infrastructure
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    name: Terraform ${{ inputs.operation }}
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        shell: bash
+        working-directory: infra/envs/prod
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+      CONFIRM_DESTROY: ${{ inputs.confirm_destroy }}
+      TF_IN_AUTOMATION: "true"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Require explicit confirmation for destructive operations
+        if: inputs.operation == 'destroy'
+        run: |
+          if [[ "$CONFIRM_DESTROY" != "DESTROY-PRODUCTION" ]]; then
+            echo "::error::Destroy requires confirm_destroy=DESTROY-PRODUCTION."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Apply and destroy are only allowed from main."
+            exit 1
+          fi
+
+      - name: Restrict apply to main
+        if: inputs.operation == 'apply'
+        run: |
+          if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Apply is only allowed from main."
+            exit 1
+          fi
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.0
+          terraform_wrapper: false
+
+      - name: Build Lambda deployment packages
+        run: bash scripts/make-lambda-zips.sh
+        working-directory: .
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive infra
+        working-directory: .
+
+      - name: Initialize Terraform
+        run: |
+          if [[ -z "$TF_STATE_BUCKET" ]]; then
+            echo "::error::Set the TF_STATE_BUCKET repository secret."
+            exit 1
+          fi
+          terraform init -input=false \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="region=$AWS_REGION"
+
+      - name: Validate Terraform
+        run: terraform validate -no-color
+
+      - name: Plan infrastructure
+        if: inputs.operation == 'plan' || inputs.operation == 'apply'
+        run: terraform plan -input=false -no-color -var-file=prod.tfvars -out=tfplan
+
+      - name: Apply infrastructure
+        if: inputs.operation == 'apply'
+        run: terraform apply -input=false -auto-approve tfplan
+
+      - name: Plan destruction
+        if: inputs.operation == 'destroy'
+        run: |
+          terraform plan -destroy -input=false -no-color -var-file=prod.tfvars \
+            -var='allow_destroy=true' \
+            -var='s3_force_destroy=true' \
+            -var='rds_deletion_protection=false' \
+            -var='cognito_deletion_protection=INACTIVE' \
+            -out=tfplan
+
+      - name: Destroy infrastructure
+        if: inputs.operation == 'destroy'
+        run: terraform apply -input=false -auto-approve tfplan

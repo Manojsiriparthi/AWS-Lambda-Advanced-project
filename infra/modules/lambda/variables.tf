@@ -90,15 +90,12 @@ variable "alarm_email" {
   description = "Email subscribed to the function alarm SNS topic (empty = alarms exist, nobody notified)."
   type        = string
   default     = ""
-}variable "source_root" {
+}
+
+variable "source_root" {
   description = "Path to the lambdas/ source root, relative to this module."
   type        = string
   default     = "../../../lambdas"
-}
-
-variable "api_execution_arn" {
-  description = "api-gateway module execution ARN - scopes the invoke permission to OUR API only."
-  type        = string
 }
 
 variable "data_bucket_arn" {
