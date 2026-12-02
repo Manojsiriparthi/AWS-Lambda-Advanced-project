@@ -542,9 +542,10 @@ resource "aws_cloudfront_origin_access_control" "web" {
 }
 
 resource "aws_cloudfront_distribution" "web" {
-  enabled         = true
-  comment         = "FraudLens frontend - private S3 via OAC with cross-region failover"
-  is_ipv6_enabled = true
+  enabled             = true
+  comment             = "FraudLens frontend - private S3 via OAC with cross-region failover"
+  is_ipv6_enabled     = true
+  default_root_object = "index.html"
 
   origin {
     origin_id                = "web-primary"
