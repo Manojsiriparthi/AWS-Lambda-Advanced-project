@@ -72,8 +72,16 @@ def assert_admin(event):
              .get("jwt", {})
              .get("claims", {})
     )
+    if not isinstance(claims, dict):
+        claims = {}
     groups = claims.get("cognito:groups", "")
-    if ADMIN_GROUP not in groups.split(","):
+    if isinstance(groups, str):
+        group_names = [group.strip() for group in groups.split(",")]
+    elif isinstance(groups, list):
+        group_names = [group for group in groups if isinstance(group, str)]
+    else:
+        group_names = []
+    if ADMIN_GROUP not in group_names:
         raise PermissionError("caller is not in fraudlens-admins")
     return claims.get("email") or claims.get("cognito:username", "unknown-admin")
 
@@ -94,10 +102,16 @@ def decision(event):
 
     try:
         body = json.loads(event.get("body") or "{}")
-    except json.JSONDecodeError:
+    except (TypeError, json.JSONDecodeError):
         return bad_request("invalid JSON body")
 
-    action = body.get("action", "").upper()
+    if not isinstance(body, dict):
+        return bad_request("JSON body must be an object")
+
+    action = body.get("action", "")
+    if not isinstance(action, str):
+        return bad_request("action must be APPROVED or REJECTED")
+    action = action.upper()
     if action not in ("APPROVED", "REJECTED"):
         return bad_request("action must be APPROVED or REJECTED")
 
@@ -193,12 +207,17 @@ def inject(event):
 
     try:
         body = json.loads(event.get("body") or "{}")
-    except json.JSONDecodeError:
+    except (TypeError, json.JSONDecodeError):
         return bad_request("invalid JSON body")
 
-    batch_size = int(body.get("batch_size", 100))
-    if not 1 <= batch_size <= 5000:
-        return bad_request("batch_size must be between 1 and 5000")
+    if not isinstance(body, dict):
+        return bad_request("JSON body must be an object")
+
+    batch_size = body.get("batch_size", 100)
+    if isinstance(batch_size, bool) or not isinstance(batch_size, int):
+        return bad_request("batch_size must be an integer")
+    if not 1 <= batch_size <= 100:
+        return bad_request("batch_size must be between 1 and 100")
 
     for _ in range(batch_size):
         txn = _make_transaction()
@@ -250,7 +269,11 @@ def handler(event, context):
         for (m, pat), func in ROUTES.items():
             if m == method and _match(pat, path):
                 if "{id}" in pat:
-                    event.setdefault("pathParameters", {}).setdefault(
+                    path_parameters = event.get("pathParameters")
+                    if not isinstance(path_parameters, dict):
+                        path_parameters = {}
+                        event["pathParameters"] = path_parameters
+                    path_parameters.setdefault(
                         "id", path.split("/")[-2]
                         if path.endswith("/decision")
                         else path.split("/")[-1]
@@ -267,9 +290,9 @@ def handler(event, context):
             "request_id": event.get("requestContext", {}).get("requestId"),
         }))
         return fn(event)
-    except Exception as exc:
+    except Exception:
         log.exception("handler error")
-        return _resp(500, {"error": "internal error", "detail": str(exc)})
+        return _resp(500, {"error": "internal error"})
     finally:
         log.info(json.dumps({
             "route": f"{method} {path}",

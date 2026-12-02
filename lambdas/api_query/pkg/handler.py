@@ -271,9 +271,9 @@ def handler(event, context):
             "request_id": event.get("requestContext", {}).get("requestId"),
         }))
         return fn(event)
-    except Exception as exc:  # noqa: BLE001 - top-level API guard
+    except Exception:  # noqa: BLE001 - top-level API guard
         log.exception("handler error")
-        return response(500, {"error": "internal error", "detail": str(exc)})
+        return response(500, {"error": "internal error"})
     finally:
         log.info(json.dumps({"route": f"{method} {path}",
                              "duration_ms": round((time.time() - started) * 1000)}))

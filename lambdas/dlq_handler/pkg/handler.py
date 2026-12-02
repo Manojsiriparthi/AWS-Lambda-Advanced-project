@@ -21,6 +21,7 @@ import json
 import logging
 import os
 import datetime
+from urllib.parse import unquote_plus
 
 import boto3
 import botocore
@@ -82,26 +83,30 @@ def _extract_transaction(raw_body):
     """
     try:
         s3_event = json.loads(raw_body)
+        if not isinstance(s3_event, dict):
+            return None, "SQS message body was not an S3 event object"
         records  = s3_event.get("Records", [])
-        if not records:
+        if not isinstance(records, list) or not records:
             return None, "SQS message body had no S3 Records"
 
         s3_rec = records[0]
         bucket = s3_rec["s3"]["bucket"]["name"]
-        key    = s3_rec["s3"]["object"]["key"]
+        key    = unquote_plus(s3_rec["s3"]["object"]["key"])
 
         resp = s3.get_object(Bucket=bucket, Key=key)
         body = json.loads(resp["Body"].read())
+        if not isinstance(body, dict):
+            return None, f"S3 object {key} was not a JSON object"
         txn  = body.get("transaction", {})
 
-        if not txn:
+        if not isinstance(txn, dict) or not txn:
             return None, f"S3 object {key} had no 'transaction' field"
 
         return txn, f"Processing failed after 3 retries (source: s3://{bucket}/{key})"
 
     except botocore.exceptions.ClientError as exc:
         return None, f"Could not read S3 object: {exc}"
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         return None, f"Malformed JSON in message or S3 object: {exc}"
     except KeyError as exc:
         return None, f"Missing expected field in S3 event: {exc}"
