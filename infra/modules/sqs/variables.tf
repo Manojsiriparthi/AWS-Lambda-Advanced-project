@@ -43,13 +43,19 @@ variable "message_retention_seconds" {
 }
 
 variable "data_bucket_id" {
-  description = "Data bucket name for S3 event notification. Empty = skip."
+  description = "Data bucket name for S3 event notification when S3 integration is enabled."
   type        = string
   default     = ""
 }
 
 variable "data_bucket_arn" {
-  description = "Data bucket ARN for the queue policy SourceArn condition."
+  description = "Data bucket ARN for the queue policy SourceArn condition when S3 integration is enabled."
   type        = string
   default     = ""
+}
+
+variable "enable_s3_integration" {
+  description = "Create the S3-to-SQS queue policy and event notification."
+  type        = bool
+  default     = false
 }

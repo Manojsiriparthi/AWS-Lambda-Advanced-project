@@ -21,6 +21,7 @@ terraform {
 
   backend "s3" {
     key          = "prod/terraform.tfstate"
+    region       = "us-east-1" # Override via backend.hcl if the state bucket is elsewhere.
     use_lockfile = true
     encrypt      = true
   }
