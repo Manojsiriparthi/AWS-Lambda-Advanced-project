@@ -1,0 +1,4 @@
+/infra/envs/prod/backend.hcl
+**/.terraform/
+*.tfstate
+*.tfstate.*

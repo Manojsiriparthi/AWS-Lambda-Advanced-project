@@ -5,8 +5,9 @@ export AWS_PAGER=""
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TF_DIR="$ROOT/infra/envs/prod"
+BACKEND_CONFIG="$TF_DIR/backend.hcl"
 AWS_REGION="${AWS_REGION:-us-east-1}"
-TF_STATE_REGION="${TF_STATE_REGION:-$AWS_REGION}"
+TF_STATE_REGION="${TF_STATE_REGION:-}"
 PLAN_ONLY=0
 
 usage() {
@@ -24,8 +25,9 @@ Options:
 Environment:
   AWS_PROFILE       Optional AWS CLI profile.
   AWS_REGION        Primary AWS region (default: us-east-1).
-  TF_STATE_BUCKET   S3 backend bucket (default: fraudlens-tfstate-<account-id>).
-  TF_STATE_REGION   Backend bucket region (default: AWS_REGION).
+  TF_STATE_BUCKET   Backend bucket used when backend.hcl is first generated.
+  TF_STATE_REGION   Backend bucket region when backend.hcl is first generated.
+  Backend config    infra/envs/prod/backend.hcl is used when present.
 
 Requirements:
   AWS credentials with access to the target account, Node.js 22.12+, and Python 3
@@ -65,12 +67,33 @@ ensure_python() {
 }
 
 ensure_state_bucket() {
-  local account_id create_output
+  local account_id create_output configured_bucket configured_region
   account_id="$(aws sts get-caller-identity --query Account --output text)"
   [[ "$account_id" =~ ^[0-9]{12}$ ]] ||
     die "Could not determine the authenticated AWS account ID."
 
-  TF_STATE_BUCKET="${TF_STATE_BUCKET:-fraudlens-tfstate-${account_id}}"
+  if [[ -f "$BACKEND_CONFIG" ]]; then
+    configured_bucket="$(sed -nE 's/^[[:space:]]*bucket[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$BACKEND_CONFIG" | head -n 1)"
+    configured_region="$(sed -nE 's/^[[:space:]]*region[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$BACKEND_CONFIG" | head -n 1)"
+    [[ -n "$configured_bucket" && -n "$configured_region" ]] ||
+      die "$BACKEND_CONFIG must define quoted bucket and region values."
+    [[ "$configured_bucket" != *REPLACE* ]] ||
+      die "Replace the placeholder bucket in $BACKEND_CONFIG before deploying."
+    [[ -z "$TF_STATE_BUCKET" || "$TF_STATE_BUCKET" == "$configured_bucket" ]] ||
+      die "TF_STATE_BUCKET differs from $BACKEND_CONFIG. Update the backend file or unset TF_STATE_BUCKET."
+    [[ -z "$TF_STATE_REGION" || "$TF_STATE_REGION" == "$configured_region" ]] ||
+      die "TF_STATE_REGION differs from $BACKEND_CONFIG. Update the backend file or unset TF_STATE_REGION."
+    TF_STATE_BUCKET="$configured_bucket"
+    TF_STATE_REGION="$configured_region"
+  else
+    TF_STATE_BUCKET="${TF_STATE_BUCKET:-fraudlens-tfstate-${account_id}}"
+    TF_STATE_REGION="${TF_STATE_REGION:-$AWS_REGION}"
+    cat >"$BACKEND_CONFIG" <<EOF
+bucket = "$TF_STATE_BUCKET"
+region = "$TF_STATE_REGION"
+EOF
+  fi
+
   printf 'Terraform state bucket: %s (%s)\n' "$TF_STATE_BUCKET" "$TF_STATE_REGION"
 
   if ! aws s3api head-bucket \
@@ -81,13 +104,13 @@ ensure_state_bucket() {
       create_output="$(aws s3api create-bucket \
         --bucket "$TF_STATE_BUCKET" \
         --region "$TF_STATE_REGION")" ||
-        die "Could not create state bucket. Set TF_STATE_BUCKET to a globally unique name or check AWS permissions."
+        die "Could not create the state bucket. Check its name, region, account, and AWS permissions."
     else
       create_output="$(aws s3api create-bucket \
         --bucket "$TF_STATE_BUCKET" \
         --region "$TF_STATE_REGION" \
         --create-bucket-configuration "LocationConstraint=$TF_STATE_REGION")" ||
-        die "Could not create state bucket. Set TF_STATE_BUCKET to a globally unique name or check AWS permissions."
+        die "Could not create the state bucket. Check its name, region, account, and AWS permissions."
     fi
     printf '%s\n' "$create_output"
   fi
@@ -166,9 +189,8 @@ printf '\n==> Preparing remote Terraform state\n'
 ensure_state_bucket
 
 printf '\n==> Initializing and validating Terraform\n'
-run_terraform init -input=false \
-  -backend-config="bucket=$TF_STATE_BUCKET" \
-  -backend-config="region=$TF_STATE_REGION"
+run_terraform init -reconfigure -input=false \
+  -backend-config="$BACKEND_CONFIG"
 run_terraform validate -no-color
 
 printf '\n==> Planning infrastructure\n'
