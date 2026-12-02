@@ -894,7 +894,7 @@ resource "aws_lambda_event_source_mapping" "dlq" {
 ###############################################################################
 # TRAINER FUNCTION
 #
-# Trigger: EventBridge daily cron 02:30 UTC
+# Trigger: EventBridge daily cron at 00:20 India time (18:50 UTC)
 # Job    : read training-data/ from S3, regenerate Titan embeddings,
 #          upsert into pgvector, write run summary to audit bucket
 #
@@ -1059,8 +1059,8 @@ resource "aws_lambda_alias" "trainer_live" {
 
 resource "aws_cloudwatch_event_rule" "daily_training" {
   name                = "${var.name_prefix}-daily-train"
-  description         = "Trigger the embedding refresh every day at 02:30 UTC"
-  schedule_expression = "cron(30 2 * * ? *)"
+  description         = "Trigger the embedding refresh every day at 00:20 India time (18:50 UTC)"
+  schedule_expression = "cron(50 18 * * ? *)"
 
   tags = local.common_tags
 }
