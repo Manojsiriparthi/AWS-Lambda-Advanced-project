@@ -5,10 +5,6 @@ locals {
     Module      = "bedrock"
     ManagedBy   = "terraform"
   })
-
-  # Full model ARNs used in IAM conditions and guardrail model list.
-  scoring_model_arn   = "arn:aws:bedrock:${var.region}::foundation-model/${var.scoring_model_id}"
-  embedding_model_arn = "arn:aws:bedrock:${var.region}::foundation-model/${var.embedding_model_id}"
 }
 
 ###############################################################################
@@ -78,15 +74,15 @@ resource "aws_iam_role_policy" "logging" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "WriteInvocationLogs"
-        Effect = "Allow"
-        Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Sid      = "WriteInvocationLogs"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
         Resource = ["${aws_cloudwatch_log_group.invocation.arn}:*"]
       },
       {
-        Sid    = "WriteInvocationLogsS3"
-        Effect = "Allow"
-        Action = ["s3:PutObject"]
+        Sid      = "WriteInvocationLogsS3"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
         Resource = ["${var.audit_bucket_arn}/bedrock-logs/*"]
       }
     ]
@@ -110,7 +106,7 @@ resource "aws_bedrock_guardrail" "fraud_scoring" {
   name        = "${var.name_prefix}-scoring-guardrail"
   description = "Prevents PII leakage and prompt injection in fraud scoring responses"
 
-  blocked_input_messaging  = "Transaction data blocked by content policy."
+  blocked_input_messaging   = "Transaction data blocked by content policy."
   blocked_outputs_messaging = "AI response blocked by content policy."
 
   # Block PII types that must never appear in model responses.
@@ -147,57 +143,6 @@ resource "aws_bedrock_guardrail" "fraud_scoring" {
 }
 
 resource "aws_bedrock_guardrail_version" "v1" {
-  guardrail_id = aws_bedrock_guardrail.fraud_scoring.guardrail_id
-  description  = "Initial production version"
-}
-
-###############################################################################
-# IAM LEAST PRIVILEGE - model-scoped invoke permissions
-#
-# These inline policies narrow bedrock:InvokeModel to specific model ARNs
-# on the Lambda execution roles. Defined here (not in the bedrock module)
-# to break the circular dependency:
-#   bedrock module needs Lambda role ARNs
-#   lambda module needs bedrock guardrail IDs
-# Splitting: bedrock owns the guardrail, main.tf owns the IAM attachment.
-###############################################################################
-
-resource "aws_iam_role_policy" "tx_processor_bedrock" {
-  name = "${var.name_prefix}-tx-processor-bedrock"
-  role = split("/", var.tx_processor_role_arn)[1]
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid    = "InvokeScoringModel"
-        Effect = "Allow"
-        Action = ["bedrock:InvokeModel"]
-        Resource = [local.scoring_model_arn]
-      },
-      {
-        Sid    = "InvokeEmbeddingModel"
-        Effect = "Allow"
-        Action = ["bedrock:InvokeModel"]
-        Resource = [local.embedding_model_arn]
-      }
-    ]
-  })
-}
-
-resource "aws_iam_role_policy" "trainer_bedrock" {
-  name = "${var.name_prefix}-trainer-bedrock"
-  role = split("/", var.trainer_role_arn)[1]
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid    = "InvokeEmbeddingModelOnly"
-        Effect = "Allow"
-        Action = ["bedrock:InvokeModel"]
-        Resource = [local.embedding_model_arn]
-      }
-    ]
-  })
+  guardrail_arn = aws_bedrock_guardrail.fraud_scoring.guardrail_arn
+  description   = "Initial production version"
 }

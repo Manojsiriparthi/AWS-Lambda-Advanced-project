@@ -1,6 +1,7 @@
 ###############################################################################
 # FraudLens - prod environment
 # Run from this directory after configuring the remote state backend:
+#   bash ../../../scripts/make-lambda-zips.sh
 #   terraform init -backend-config=backend.hcl
 #   terraform plan -var-file=prod.tfvars
 #   terraform apply -var-file=prod.tfvars
@@ -81,9 +82,9 @@ module "rds" {
 module "cognito" {
   source = "../../modules/cognito"
 
-  name_prefix          = var.name_prefix
-  environment          = var.environment
-  deletion_protection  = var.cognito_deletion_protection
+  name_prefix         = var.name_prefix
+  environment         = var.environment
+  deletion_protection = var.cognito_deletion_protection
 
   callback_urls = [
     "https://${module.s3.cloudfront_domain}/",
@@ -123,13 +124,10 @@ module "api_gateway" {
 module "bedrock" {
   source = "../../modules/bedrock"
 
-  name_prefix           = var.name_prefix
-  environment           = var.environment
-  region                = var.region
-  account_id            = data.aws_caller_identity.current.account_id
-  audit_bucket_arn      = module.s3.audit_bucket_arn
-  tx_processor_role_arn = module.lambda.tx_processor_role_arn
-  trainer_role_arn      = module.lambda.trainer_role_arn
+  name_prefix      = var.name_prefix
+  environment      = var.environment
+  account_id       = data.aws_caller_identity.current.account_id
+  audit_bucket_arn = module.s3.audit_bucket_arn
 }
 
 # ---------------------------------------------------------------------------
@@ -137,6 +135,9 @@ module "bedrock" {
 # ---------------------------------------------------------------------------
 module "lambda" {
   source = "../../modules/lambda"
+
+  # Lambdas depend on the complete private network, including service endpoints.
+  depends_on = [module.network]
 
   name_prefix              = var.name_prefix
   environment              = var.environment
@@ -156,8 +157,6 @@ module "lambda" {
   sqs_queue_arn   = module.sqs.queue_arn
   sqs_kms_key_arn = module.sqs.kms_key_arn
   dlq_arn         = module.sqs.dlq_arn
-
-  api_execution_arn = module.api_gateway.api_execution_arn
 
   guardrail_id      = module.bedrock.guardrail_id
   guardrail_version = module.bedrock.guardrail_version

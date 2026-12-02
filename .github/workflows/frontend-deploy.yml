@@ -1,0 +1,162 @@
+name: Frontend CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web-ui/**"
+      - ".github/workflows/frontend-deploy.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "web-ui/**"
+      - ".github/workflows/frontend-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-production
+  cancel-in-progress: false
+
+jobs:
+  test-and-scan:
+    name: Test, scan, and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-ui
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web-ui/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests when configured
+        run: |
+          if npm run | grep -Eq '^[[:space:]]+test([[:space:]]|$)'; then
+            npm test
+          else
+            echo "::notice::No frontend test script is defined; the production build and dependency scan still run."
+          fi
+
+      - name: Scan npm dependencies
+        run: npm audit --audit-level=high
+
+      - name: Build frontend
+        env:
+          VITE_USE_MOCKS: "true"
+        run: npm run build
+
+  deploy:
+    name: Deploy frontend to S3
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    needs: test-and-scan
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        shell: bash
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+      TF_IN_AUTOMATION: "true"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Restrict production deployment to main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Production deployments can only run from main."
+          exit 1
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.11.0
+          terraform_wrapper: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web-ui/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+        working-directory: web-ui
+
+      - name: Initialize Terraform state
+        working-directory: infra/envs/prod
+        run: |
+          if [[ -z "$TF_STATE_BUCKET" ]]; then
+            echo "::error::Set the TF_STATE_BUCKET repository secret."
+            exit 1
+          fi
+          terraform init -input=false \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="region=$AWS_REGION"
+
+      - name: Read deployed Cognito and hosting outputs
+        id: infra
+        working-directory: infra/envs/prod
+        run: |
+          set -euo pipefail
+          echo "web_bucket=$(terraform output -raw web_bucket_name)" >> "$GITHUB_OUTPUT"
+          echo "distribution_id=$(terraform output -raw cloudfront_distribution_id)" >> "$GITHUB_OUTPUT"
+          echo "cloudfront_url=$(terraform output -raw cloudfront_url)" >> "$GITHUB_OUTPUT"
+          echo "cognito_url=$(terraform output -raw cognito_hosted_ui_url)" >> "$GITHUB_OUTPUT"
+          echo "api_url=$(terraform output -raw api_endpoint)" >> "$GITHUB_OUTPUT"
+          echo "user_pool_id=$(terraform output -raw cognito_user_pool_id)" >> "$GITHUB_OUTPUT"
+          echo "client_id=$(terraform output -raw cognito_client_id)" >> "$GITHUB_OUTPUT"
+
+      - name: Build production frontend
+        working-directory: web-ui
+        env:
+          VITE_USE_MOCKS: "false"
+          VITE_AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+          VITE_API_BASE_URL: ${{ steps.infra.outputs.api_url }}
+          VITE_COGNITO_USER_POOL_ID: ${{ steps.infra.outputs.user_pool_id }}
+          VITE_COGNITO_CLIENT_ID: ${{ steps.infra.outputs.client_id }}
+        run: npm run build
+
+      - name: Upload static site to S3
+        env:
+          WEB_BUCKET: ${{ steps.infra.outputs.web_bucket }}
+        run: aws s3 sync web-ui/dist "s3://$WEB_BUCKET" --delete
+
+      - name: Invalidate CloudFront cache
+        env:
+          DISTRIBUTION_ID: ${{ steps.infra.outputs.distribution_id }}
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*"
+
+      - name: Publish deployment URLs
+        env:
+          FRONTEND_URL: ${{ steps.infra.outputs.cloudfront_url }}
+          COGNITO_URL: ${{ steps.infra.outputs.cognito_url }}
+        run: |
+          {
+            echo "## Frontend deployment"
+            echo "- Site: $FRONTEND_URL"
+            echo "- Cognito Hosted UI: $COGNITO_URL"
+          } >> "$GITHUB_STEP_SUMMARY"

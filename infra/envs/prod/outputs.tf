@@ -17,6 +17,11 @@ output "cognito_client_id" {
   value       = module.cognito.client_id
 }
 
+output "cognito_hosted_ui_url" {
+  description = "Cognito Hosted UI base URL."
+  value       = module.cognito.hosted_ui_domain
+}
+
 output "api_endpoint" {
   description = "VITE_API_BASE_URL"
   value       = module.api_gateway.api_endpoint

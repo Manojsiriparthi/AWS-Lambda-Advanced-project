@@ -40,8 +40,8 @@ resource "aws_apigatewayv2_authorizer" "cognito" {
   name = "${var.name_prefix}-cognito-jwt"
 
   jwt_configuration {
-    issuer  = var.cognito_issuer_url
-    audiences = [var.cognito_client_id]
+    issuer   = var.cognito_issuer_url
+    audience = [var.cognito_client_id]
   }
 }
 
@@ -69,13 +69,27 @@ resource "aws_apigatewayv2_integration" "action" {
 }
 
 ###############################################################################
-# NOTE ON INVOKE PERMISSIONS
+# LAMBDA INVOKE PERMISSIONS
 #
-# The grant is NOT created here. The lambda module owns it, scoped to the
-# live ALIAS and to THIS api's execution ARN (double restriction). This
-# module only points its integration at the alias ARN passed in via
-# api_query_lambda_invoke_arn.
+# Scope each grant to the corresponding live alias and this API's execution
+# ARN. Keeping the permission with the API avoids a module dependency cycle.
 ###############################################################################
+
+resource "aws_lambda_permission" "query" {
+  statement_id  = "AllowExecutionFromHttpApiLiveAlias"
+  action        = "lambda:InvokeFunction"
+  function_name = var.api_query_lambda_invoke_arn
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*"
+}
+
+resource "aws_lambda_permission" "action" {
+  statement_id  = "AllowExecutionFromHttpApiActionAlias"
+  action        = "lambda:InvokeFunction"
+  function_name = var.api_action_lambda_invoke_arn
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.this.execution_arn}/*/*"
+}
 
 ###############################################################################
 # AUTHENTICATED ROUTES (read path)

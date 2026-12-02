@@ -170,9 +170,11 @@ resource "aws_cognito_user_pool_client" "web" {
   id_token_validity      = var.id_token_validity_hours
   refresh_token_validity = var.refresh_token_validity_days
 
-  access_token_validity_unit  = "minutes"
-  id_token_validity_unit      = "hours"
-  refresh_token_validity_unit = "days"
+  token_validity_units {
+    access_token  = "minutes"
+    id_token      = "hours"
+    refresh_token = "days"
+  }
 
   explicit_auth_flows = [
     "ALLOW_USER_SRP_AUTH",
@@ -201,6 +203,4 @@ resource "aws_cognito_user_pool_client" "web" {
 
   # Security: do not leak account existence on bad credentials
   prevent_user_existence_errors = "ENABLED"
-
-  tags = local.common_tags
 }

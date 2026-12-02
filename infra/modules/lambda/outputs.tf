@@ -73,11 +73,11 @@ output "trainer_function_name" {
 }
 
 output "tx_processor_role_arn" {
-  description = "tx-processor execution role ARN (bedrock module attaches model policies here)."
+  description = "tx-processor execution role ARN."
   value       = aws_iam_role.tx_processor.arn
 }
 
 output "trainer_role_arn" {
-  description = "trainer execution role ARN (bedrock module attaches embed-model policy here)."
+  description = "trainer execution role ARN."
   value       = aws_iam_role.trainer.arn
 }

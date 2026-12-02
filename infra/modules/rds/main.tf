@@ -83,7 +83,7 @@ resource "aws_rds_cluster_parameter_group" "this" {
 
   parameter {
     name         = "rds.force_ssl"
-    value         = "1"
+    value        = "1"
     apply_method = "pending-reboot"
   }
 
@@ -117,17 +117,16 @@ resource "aws_rds_cluster" "this" {
   # RDS creates + rotates the master secret (every 7 days); we only
   # choose its encryption KEY. The password never exists in Terraform
   # state, tfvars, or code.
-  manage_master_user_password    = true
+  manage_master_user_password   = true
   master_user_secret_kms_key_id = aws_kms_key.secrets.arn
 
   db_cluster_parameter_group_name = aws_rds_cluster_parameter_group.this.name
 
   # Networking: private subnets only, never publicly reachable
-  db_subnet_group_name          = aws_db_subnet_group.this.name
-  vpc_security_group_ids       = [aws_security_group.cluster.id]
-  port                          = 5432
-  storage_encrypted             = true
-  publicly_accessible          = false
+  db_subnet_group_name   = aws_db_subnet_group.this.name
+  vpc_security_group_ids = [aws_security_group.cluster.id]
+  port                   = 5432
+  storage_encrypted      = true
 
   # Serverless v2 autoscaling window
   serverlessv2_scaling_configuration {
@@ -137,12 +136,12 @@ resource "aws_rds_cluster" "this" {
 
   # Backups & maintenance
   backup_retention_period      = var.backup_retention_days
-  preferred_backup_window     = "03:00-04:00"
+  preferred_backup_window      = "03:00-04:00"
   preferred_maintenance_window = "mon:04:30-mon:05:30"
-  copy_tags_to_snapshot       = true
+  copy_tags_to_snapshot        = true
 
-  deletion_protection    = var.deletion_protection
-  skip_final_snapshot    = var.skip_final_snapshot
+  deletion_protection       = var.deletion_protection
+  skip_final_snapshot       = var.skip_final_snapshot
   final_snapshot_identifier = "${var.name_prefix}-final"
 
   tags = local.common_tags
@@ -171,21 +170,7 @@ resource "aws_security_group" "cluster" {
   description = "Aurora cluster - 5432 from the RDS Proxy only"
   vpc_id      = var.vpc_id
 
-  ingress {
-    description     = "PostgreSQL from the RDS Proxy"
-    from_port       = 5432
-    to_port         = 5432
-    protocol        = "tcp"
-    security_groups = [aws_security_group.proxy.id]
-  }
-
-  egress {
-    description = "No egress needed by a database"
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
+  egress = []
 
   tags = merge(local.common_tags, { Name = "${var.name_prefix}-aurora-sg" })
 }
@@ -195,23 +180,36 @@ resource "aws_security_group" "proxy" {
   description = "RDS Proxy - 5432 from the Lambda SG only"
   vpc_id      = var.vpc_id
 
-  ingress {
-    description     = "PostgreSQL from Lambdas (via app tier)"
-    from_port       = 5432
-    to_port         = 5432
-    protocol        = "tcp"
-    security_groups = [var.client_security_group_id]
-  }
-
-  egress {
-    description     = "To the Aurora cluster"
-    from_port       = 5432
-    to_port         = 5432
-    protocol        = "tcp"
-    security_groups = [aws_security_group.cluster.id]
-  }
+  egress = []
 
   tags = merge(local.common_tags, { Name = "${var.name_prefix}-proxy-sg" })
+}
+
+resource "aws_vpc_security_group_ingress_rule" "proxy_from_lambda" {
+  security_group_id            = aws_security_group.proxy.id
+  referenced_security_group_id = var.client_security_group_id
+  description                  = "PostgreSQL from Lambdas"
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
+}
+
+resource "aws_vpc_security_group_ingress_rule" "cluster_from_proxy" {
+  security_group_id            = aws_security_group.cluster.id
+  referenced_security_group_id = aws_security_group.proxy.id
+  description                  = "PostgreSQL from the RDS Proxy"
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
+}
+
+resource "aws_vpc_security_group_egress_rule" "proxy_to_cluster" {
+  security_group_id            = aws_security_group.proxy.id
+  referenced_security_group_id = aws_security_group.cluster.id
+  description                  = "PostgreSQL to the Aurora cluster"
+  ip_protocol                  = "tcp"
+  from_port                    = 5432
+  to_port                      = 5432
 }
 
 ###############################################################################
@@ -223,22 +221,24 @@ resource "aws_security_group" "proxy" {
 ###############################################################################
 
 resource "aws_rds_cluster_instance" "writer" {
-  identifier         = "${var.name_prefix}-writer"
-  cluster_identifier = aws_rds_cluster.this.id
-  instance_class     = "db.serverless"
-  engine             = aws_rds_cluster.this.engine
-  engine_version     = aws_rds_cluster.this.engine_version
+  identifier                   = "${var.name_prefix}-writer"
+  cluster_identifier           = aws_rds_cluster.this.id
+  instance_class               = "db.serverless"
+  engine                       = aws_rds_cluster.this.engine
+  engine_version               = aws_rds_cluster.this.engine_version
+  publicly_accessible          = false
   performance_insights_enabled = false
 
   tags = local.common_tags
 }
 
 resource "aws_rds_cluster_instance" "reader" {
-  identifier         = "${var.name_prefix}-reader"
-  cluster_identifier = aws_rds_cluster.this.id
-  instance_class     = "db.serverless"
-  engine             = aws_rds_cluster.this.engine
-  engine_version     = aws_rds_cluster.this.engine_version
+  identifier                   = "${var.name_prefix}-reader"
+  cluster_identifier           = aws_rds_cluster.this.id
+  instance_class               = "db.serverless"
+  engine                       = aws_rds_cluster.this.engine
+  engine_version               = aws_rds_cluster.this.engine_version
+  publicly_accessible          = false
   performance_insights_enabled = false
 
   tags = local.common_tags
@@ -260,16 +260,16 @@ resource "aws_rds_cluster_instance" "reader" {
 ###############################################################################
 
 resource "aws_db_proxy" "this" {
-  name                   = "${var.name_prefix}-proxy"
-  engine_family          = "POSTGRESQL"
+  name          = "${var.name_prefix}-proxy"
+  engine_family = "POSTGRESQL"
   auth {
     auth_scheme = "SECRETS"
     description = "Master credential auth via the RDS-managed secret"
     secret_arn  = aws_rds_cluster.this.master_user_secret[0].secret_arn
   }
-  role_arn               = aws_iam_role.proxy.arn
+  role_arn = aws_iam_role.proxy.arn
 
-  vpc_subnet_ids = var.private_app_subnet_ids
+  vpc_subnet_ids         = var.private_app_subnet_ids
   vpc_security_group_ids = [aws_security_group.proxy.id]
 
   idle_client_timeout = var.proxy_idle_client_timeout_seconds
@@ -278,7 +278,12 @@ resource "aws_db_proxy" "this" {
 
   tags = local.common_tags
 
-  depends_on = [aws_iam_role_policy.proxy]
+  depends_on = [
+    aws_iam_role_policy.proxy,
+    aws_vpc_security_group_ingress_rule.proxy_from_lambda,
+    aws_vpc_security_group_ingress_rule.cluster_from_proxy,
+    aws_vpc_security_group_egress_rule.proxy_to_cluster,
+  ]
 }
 
 resource "aws_db_proxy_default_target_group" "this" {
@@ -296,9 +301,9 @@ resource "aws_db_proxy_default_target_group" "this" {
 }
 
 resource "aws_db_proxy_target" "cluster" {
-  db_proxy_name          = aws_db_proxy.this.name
-  target_group_name      = aws_db_proxy_default_target_group.this.name
-  db_cluster_identifier  = aws_rds_cluster.this.id
+  db_proxy_name         = aws_db_proxy.this.name
+  target_group_name     = aws_db_proxy_default_target_group.this.name
+  db_cluster_identifier = aws_rds_cluster.this.id
 }
 
 ###############################################################################
@@ -332,15 +337,15 @@ resource "aws_iam_role_policy" "proxy" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "ReadTheManagedSecret"
-        Effect = "Allow"
-        Action = ["secretsmanager:GetSecretValue"]
+        Sid      = "ReadTheManagedSecret"
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
         Resource = [aws_rds_cluster.this.master_user_secret[0].secret_arn]
       },
       {
-        Sid    = "DecryptWithTheSecretsKey"
-        Effect = "Allow"
-        Action = ["kms:Decrypt"]
+        Sid      = "DecryptWithTheSecretsKey"
+        Effect   = "Allow"
+        Action   = ["kms:Decrypt"]
         Resource = [aws_kms_key.secrets.arn]
       }
     ]

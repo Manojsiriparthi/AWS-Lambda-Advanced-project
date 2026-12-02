@@ -111,14 +111,20 @@ variable "enable_flow_logs" {
 
 # --- Production safety controls --------------------------------------------
 
+variable "allow_destroy" {
+  description = "Explicitly permit destructive production settings for the manually-confirmed destroy workflow."
+  type        = bool
+  default     = false
+}
+
 variable "s3_force_destroy" {
-  description = "Must remain false in production; prevents Terraform emptying buckets on destroy."
+  description = "Allow Terraform to empty buckets during the explicitly confirmed production destroy."
   type        = bool
   default     = false
 
   validation {
-    condition     = var.s3_force_destroy == false
-    error_message = "s3_force_destroy must be false in prod."
+    condition     = var.allow_destroy || var.s3_force_destroy == false
+    error_message = "s3_force_destroy can only be enabled when allow_destroy is true."
   }
 }
 
@@ -128,8 +134,8 @@ variable "rds_deletion_protection" {
   default     = true
 
   validation {
-    condition     = var.rds_deletion_protection
-    error_message = "RDS deletion protection must be enabled in prod."
+    condition     = var.allow_destroy || var.rds_deletion_protection
+    error_message = "RDS deletion protection can only be disabled when allow_destroy is true."
   }
 }
 
@@ -150,8 +156,8 @@ variable "cognito_deletion_protection" {
   default     = "ACTIVE"
 
   validation {
-    condition     = var.cognito_deletion_protection == "ACTIVE"
-    error_message = "Cognito deletion protection must be ACTIVE in prod."
+    condition     = var.allow_destroy || var.cognito_deletion_protection == "ACTIVE"
+    error_message = "Cognito deletion protection can only be disabled when allow_destroy is true."
   }
 }
 
