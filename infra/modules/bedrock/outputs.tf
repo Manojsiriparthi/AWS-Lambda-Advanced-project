@@ -7,6 +7,11 @@ output "guardrail_id" {
   value       = aws_bedrock_guardrail.fraud_scoring.guardrail_id
 }
 
+output "guardrail_arn" {
+  description = "Guardrail ARN - scope Lambda bedrock:ApplyGuardrail permission."
+  value       = aws_bedrock_guardrail.fraud_scoring.guardrail_arn
+}
+
 output "guardrail_version" {
   description = "Guardrail version to use in Lambda env var."
   value       = aws_bedrock_guardrail_version.v1.version

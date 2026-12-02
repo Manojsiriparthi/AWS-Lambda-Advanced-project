@@ -161,6 +161,7 @@ module "lambda" {
   dlq_arn         = module.sqs.dlq_arn
 
   guardrail_id      = module.bedrock.guardrail_id
+  guardrail_arn     = module.bedrock.guardrail_arn
   guardrail_version = module.bedrock.guardrail_version
 
   alarm_email = var.alarm_email
