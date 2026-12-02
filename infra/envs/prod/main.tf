@@ -1,6 +1,9 @@
 ###############################################################################
 # FraudLens - prod environment
-# Run: terraform apply -var-file=prod.tfvars
+# Run from this directory after configuring the remote state backend:
+#   terraform init -backend-config=backend.hcl
+#   terraform plan -var-file=prod.tfvars
+#   terraform apply -var-file=prod.tfvars
 ###############################################################################
 
 data "aws_caller_identity" "current" {}
@@ -35,9 +38,10 @@ module "s3" {
     aws.dr = aws.dr
   }
 
-  name_prefix = var.name_prefix
-  environment = var.environment
-  dr_region   = var.dr_region
+  name_prefix   = var.name_prefix
+  environment   = var.environment
+  dr_region     = var.dr_region
+  force_destroy = var.s3_force_destroy
 }
 
 # ---------------------------------------------------------------------------
@@ -67,8 +71,8 @@ module "rds" {
   client_security_group_id = module.network.app_clients_security_group_id
   min_acu                  = var.aurora_min_capacity
   max_acu                  = var.aurora_max_capacity
-  deletion_protection      = false
-  skip_final_snapshot      = true
+  deletion_protection      = var.rds_deletion_protection
+  skip_final_snapshot      = var.rds_skip_final_snapshot
 }
 
 # ---------------------------------------------------------------------------
@@ -77,8 +81,9 @@ module "rds" {
 module "cognito" {
   source = "../../modules/cognito"
 
-  name_prefix = var.name_prefix
-  environment = var.environment
+  name_prefix          = var.name_prefix
+  environment          = var.environment
+  deletion_protection  = var.cognito_deletion_protection
 
   callback_urls = [
     "https://${module.s3.cloudfront_domain}/",
@@ -91,13 +96,13 @@ module "cognito" {
 }
 
 # ---------------------------------------------------------------------------
-# 6. API GATEWAY (declared before lambda but Terraform resolves the cycle)
+# 6. API GATEWAY
 # ---------------------------------------------------------------------------
 module "api_gateway" {
   source = "../../modules/api-gateway"
 
-  name_prefix  = var.name_prefix
-  environment  = var.environment
+  name_prefix = var.name_prefix
+  environment = var.environment
 
   cognito_user_pool_arn = module.cognito.user_pool_arn
   cognito_client_id     = module.cognito.client_id
@@ -113,7 +118,7 @@ module "api_gateway" {
 }
 
 # ---------------------------------------------------------------------------
-# 7. BEDROCK (guardrail + invocation logging; before lambda needs guardrail IDs)
+# 7. BEDROCK (guardrail + invocation logging)
 # ---------------------------------------------------------------------------
 module "bedrock" {
   source = "../../modules/bedrock"
@@ -128,7 +133,7 @@ module "bedrock" {
 }
 
 # ---------------------------------------------------------------------------
-# 8. LAMBDA (all 5 functions - depends on rds, s3, sqs, api-gateway, bedrock)
+# 8. LAMBDA (all application functions)
 # ---------------------------------------------------------------------------
 module "lambda" {
   source = "../../modules/lambda"
@@ -165,7 +170,7 @@ module "lambda" {
 }
 
 # ---------------------------------------------------------------------------
-# 9. OBSERVABILITY (all alarms + dashboard - depends on everything above)
+# 9. OBSERVABILITY
 # ---------------------------------------------------------------------------
 module "observability" {
   source = "../../modules/observability"

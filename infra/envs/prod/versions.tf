@@ -1,17 +1,13 @@
 ###############################################################################
 # Root module: version pinning + remote state backend.
 #
-# Backend: S3 with NATIVE locking (Terraform >= 1.11) - no DynamoDB lock
-# table needed. The bucket is created ONCE outside Terraform by running:
-#   bash scripts/bootstrap-state.sh
-# (it must exist before `terraform init`)
+# The state bucket must be created once before Terraform init. Copy
+# backend.hcl.example to backend.hcl, set a globally unique bucket name,
+# create that bucket with versioning/encryption/public-access blocking, then:
+#   terraform init -backend-config=backend.hcl
 #
-# NOTE: replace <ACCOUNT_ID> with your AWS account ID before running init.
-#
-# Settings:
-#   use_lockfile - S3-native conditional-write locking (DynamoDB deprecated)
-#   encrypt      - server-side encryption at rest
-#   key          - one state object per environment (prod/terraform.tfstate)
+# State is stored under prod/terraform.tfstate and uses S3 native locking.
+# backend.hcl is intentionally operator-specific and must not be committed.
 ###############################################################################
 terraform {
   required_version = ">= 1.11.0"
@@ -24,9 +20,7 @@ terraform {
   }
 
   backend "s3" {
-    bucket       = "fraudlens-tfstate-<ACCOUNT_ID>"
     key          = "prod/terraform.tfstate"
-    region       = "us-east-1"
     use_lockfile = true
     encrypt      = true
   }

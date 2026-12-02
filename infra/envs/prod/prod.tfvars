@@ -1,6 +1,6 @@
 ###############################################################################
-# prod.tfvars - operator-visible knobs only.
-# Replace alarm_email with a real address to get alarm notifications.
+# prod.tfvars - environment-specific operator settings.
+# Review and provide a monitored alarm_email before production deployment.
 ###############################################################################
 
 region      = "us-east-1"
@@ -17,10 +17,16 @@ private_data_subnet_cidrs = ["10.40.21.0/24", "10.40.22.0/24", "10.40.23.0/24"]
 create_nat_gateway        = true
 enable_flow_logs          = false
 
+# Production safety: these settings are also enforced by variables.tf.
+s3_force_destroy             = false
+rds_deletion_protection      = true
+rds_skip_final_snapshot      = false
+cognito_deletion_protection  = "ACTIVE"
+
 # Cost / size
-aurora_min_capacity                   = 0.5
+ aurora_min_capacity                   = 0.5
 aurora_max_capacity                   = 4
 lambda_reserved_concurrency_processor = 10
 
-# Alarms
+# Alerts: supply an address monitored by the production operators.
 alarm_email = ""

@@ -1,0 +1,4 @@
+# Copy this file to backend.hcl (git-ignored) and replace the bucket value.
+# The bucket must already exist in the region below before `terraform init`.
+bucket = "fraudlens-tfstate-REPLACE_WITH_ACCOUNT_ID"
+region = "us-east-1"
