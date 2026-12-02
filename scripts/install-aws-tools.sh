@@ -6,7 +6,7 @@ CHECK_ONLY=0
 
 usage() {
   cat <<'EOF'
-Install AWS CLI v2 and Terraform, then print their versions.
+Install AWS CLI v2, Terraform, and Python 3 with pip, then print their versions.
 
 Usage:
   ./scripts/install-aws-tools.sh [--check-only]
@@ -16,7 +16,10 @@ Options:
   -h, --help    Show this help.
 
 Supported installation methods:
-  - Ubuntu/Debian: AWS CLI v2 official installer and HashiCorp APT repository.
+  - Ubuntu/Debian: AWS CLI v2 official installer, HashiCorp APT repository,
+    and Python packages from APT.
+  - Amazon Linux: Python packages from DNF or YUM. AWS CLI and Terraform must
+    already be installed.
   - macOS: Homebrew.
 EOF
 }
@@ -24,6 +27,21 @@ EOF
 die() {
   printf 'Error: %s\n' "$*" >&2
   exit 1
+}
+
+run_as_root() {
+  if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo "$@"
+  else
+    die "Root privileges or sudo are required to install system packages."
+  fi
+}
+
+python_is_usable() {
+  command -v python3 >/dev/null 2>&1 &&
+    python3 -m pip --version >/dev/null 2>&1
 }
 
 version_at_least() {
@@ -77,9 +95,8 @@ install_aws_cli_linux() {
     *) die "Unsupported Linux architecture: $(uname -m)" ;;
   esac
 
-  command -v sudo >/dev/null 2>&1 || die "sudo is required to install AWS CLI."
-  sudo apt-get update
-  sudo apt-get install -y ca-certificates curl unzip
+  run_as_root apt-get update
+  run_as_root apt-get install -y ca-certificates curl unzip
 
   local temp_dir
   temp_dir="$(mktemp -d)"
@@ -91,16 +108,32 @@ install_aws_cli_linux() {
   unzip -q "$temp_dir/awscliv2.zip" -d "$temp_dir"
 
   if command -v aws >/dev/null 2>&1; then
-    sudo "$temp_dir/aws/install" --update
+    run_as_root "$temp_dir/aws/install" --update
   else
-    sudo "$temp_dir/aws/install"
+    run_as_root "$temp_dir/aws/install"
+  fi
+}
+
+install_python_linux() {
+  if [[ -f /etc/os-release ]] && grep -Eq '^ID=(ubuntu|debian)$' /etc/os-release; then
+    run_as_root apt-get update
+    run_as_root apt-get install -y python3 python3-pip
+  elif [[ -f /etc/os-release ]] && grep -Eq '^ID="?amzn"?$' /etc/os-release; then
+    if command -v dnf >/dev/null 2>&1; then
+      run_as_root dnf install -y python3 python3-pip
+    elif command -v yum >/dev/null 2>&1; then
+      run_as_root yum install -y python3 python3-pip
+    else
+      die "Amazon Linux requires dnf or yum to install Python 3 and pip."
+    fi
+  else
+    die "Automatic Python/pip installation supports Ubuntu/Debian and Amazon Linux."
   fi
 }
 
 install_terraform_debian() {
-  command -v sudo >/dev/null 2>&1 || die "sudo is required to install Terraform."
-  sudo apt-get update
-  sudo apt-get install -y ca-certificates curl gpg
+  run_as_root apt-get update
+  run_as_root apt-get install -y ca-certificates curl gpg
 
   local codename architecture keyring
   codename="$(
@@ -112,17 +145,17 @@ install_terraform_debian() {
   architecture="$(dpkg --print-architecture)"
   keyring="/usr/share/keyrings/hashicorp-archive-keyring.gpg"
 
-  sudo apt-get update
-  sudo apt-get install -y ca-certificates curl gpg
+  run_as_root apt-get update
+  run_as_root apt-get install -y ca-certificates curl gpg
   curl --fail --silent --show-error --location \
     https://apt.releases.hashicorp.com/gpg |
     gpg --dearmor |
-    sudo tee "$keyring" >/dev/null
+    run_as_root tee "$keyring" >/dev/null
   printf 'deb [arch=%s signed-by=%s] https://apt.releases.hashicorp.com %s main\n' \
     "$architecture" "$keyring" "$codename" |
-    sudo tee /etc/apt/sources.list.d/hashicorp.list >/dev/null
-  sudo apt-get update
-  sudo apt-get install -y terraform
+    run_as_root tee /etc/apt/sources.list.d/hashicorp.list >/dev/null
+  run_as_root apt-get update
+  run_as_root apt-get install -y terraform
 }
 
 install_missing_tools() {
@@ -132,6 +165,13 @@ install_missing_tools() {
   if [[ "$os" == "Darwin" ]]; then
     command -v brew >/dev/null 2>&1 ||
       die "Homebrew is required on macOS. Install it from https://brew.sh and rerun this script."
+    if ! python_is_usable; then
+      if brew list --versions python >/dev/null 2>&1; then
+        brew reinstall python
+      else
+        brew install python
+      fi
+    fi
     if [[ -z "$current_aws_version" ]]; then
       brew install awscli
     elif [[ "$current_aws_version" != 2.* ]]; then
@@ -146,6 +186,10 @@ install_missing_tools() {
       fi
     fi
   elif [[ "$os" == "Linux" ]]; then
+    if ! python_is_usable; then
+      install_python_linux
+    fi
+
     if [[ -z "$current_aws_version" ]] || [[ "$current_aws_version" != 2.* ]]; then
       if [[ -f /etc/os-release ]] && grep -Eq '^ID=(ubuntu|debian)$' /etc/os-release; then
         install_aws_cli_linux
@@ -181,9 +225,11 @@ done
 
 current_aws_version="$(aws_version)"
 current_terraform_version="$(terraform_version)"
+python_needs_install=0
 aws_needs_install=0
 terraform_needs_install=0
 
+python_is_usable || python_needs_install=1
 if [[ -z "$current_aws_version" ]] || [[ "$current_aws_version" != 2.* ]]; then
   aws_needs_install=1
 fi
@@ -192,8 +238,10 @@ if [[ -z "$current_terraform_version" ]] ||
   terraform_needs_install=1
 fi
 
-if ((aws_needs_install || terraform_needs_install)); then
+if ((python_needs_install || aws_needs_install || terraform_needs_install)); then
   if ((CHECK_ONLY)); then
+    ((python_needs_install == 0)) ||
+      printf 'Python 3 with pip is missing or unavailable.\n' >&2
     [[ "$aws_needs_install" -eq 0 ]] ||
       printf 'AWS CLI v2 is missing or outdated (detected: %s).\n' "${current_aws_version:-not installed}" >&2
     [[ "$terraform_needs_install" -eq 0 ]] ||
@@ -208,6 +256,8 @@ fi
 current_aws_version="$(aws_version)"
 current_terraform_version="$(terraform_version)"
 
+python_is_usable ||
+  die "Python 3 with pip is required and was not installed successfully."
 [[ "$current_aws_version" == 2.* ]] ||
   die "AWS CLI v2 is required; detected ${current_aws_version:-not installed}."
 [[ -n "$current_terraform_version" ]] ||
@@ -217,4 +267,5 @@ version_at_least "$current_terraform_version" "$MIN_TERRAFORM_VERSION" ||
 
 printf 'AWS CLI:  %s\n' "$current_aws_version"
 printf 'Terraform: %s\n' "$current_terraform_version"
-printf 'Both tools are installed and meet the project requirements.\n'
+printf 'Python:   %s\n' "$(python3 --version)"
+printf 'AWS CLI, Terraform, and Python meet the project requirements.\n'

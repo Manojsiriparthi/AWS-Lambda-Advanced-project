@@ -58,7 +58,7 @@ ensure_node() {
 ensure_python() {
   require_command python3
   python3 -m pip --version >/dev/null 2>&1 ||
-    die "Python pip is required. Install pip for python3 and rerun this script."
+    die "Python 3 pip is unavailable. Run bash scripts/install-aws-tools.sh, then retry."
   printf 'Python: %s\n' "$(python3 --version)"
 }
 
