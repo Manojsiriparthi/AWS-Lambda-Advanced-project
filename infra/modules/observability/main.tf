@@ -166,7 +166,7 @@ resource "aws_cloudwatch_metric_alarm" "tx_processor_duration" {
 
 resource "aws_cloudwatch_metric_alarm" "tx_processor_throttles" {
   alarm_name          = "${var.name_prefix}-tx-processor-throttles"
-  alarm_description   = "tx-processor concurrency=5 ceiling hit (SQS accumulating)"
+  alarm_description   = "tx-processor invocations are being throttled (SQS may be accumulating)"
   namespace           = "AWS/Lambda"
   metric_name         = "Throttles"
   statistic           = "Sum"
@@ -182,7 +182,7 @@ resource "aws_cloudwatch_metric_alarm" "tx_processor_throttles" {
 
 resource "aws_cloudwatch_metric_alarm" "tx_processor_concurrent" {
   alarm_name          = "${var.name_prefix}-tx-processor-concurrent"
-  alarm_description   = "tx-processor concurrency limit reached (5 of 5 used)"
+  alarm_description   = "tx-processor is running at five or more concurrent executions"
   namespace           = "AWS/Lambda"
   metric_name         = "ConcurrentExecutions"
   statistic           = "Maximum"

@@ -163,9 +163,7 @@ module "lambda" {
   guardrail_id      = module.bedrock.guardrail_id
   guardrail_version = module.bedrock.guardrail_version
 
-  reserved_concurrency           = 5
-  processor_reserved_concurrency = var.lambda_reserved_concurrency_processor
-  alarm_email                    = var.alarm_email
+  alarm_email = var.alarm_email
 
   allowed_origin = "https://${module.s3.cloudfront_domain}"
 }

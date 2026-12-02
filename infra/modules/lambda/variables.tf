@@ -56,12 +56,6 @@ variable "alias_name" {
   default     = "live"
 }
 
-variable "reserved_concurrency" {
-  description = "Reserved concurrency - isolates this function from account-level bursts."
-  type        = number
-  default     = 5
-}
-
 variable "memory_mb" {
   description = "Function memory."
   type        = number
@@ -133,12 +127,6 @@ variable "bedrock_embedding_model_id" {
   description = "Titan embed model ID."
   type        = string
   default     = "amazon.titan-embed-text-v2:0"
-}
-
-variable "processor_reserved_concurrency" {
-  description = "Reserved concurrency for tx-processor - caps cost during 5k-batch load."
-  type        = number
-  default     = 5
 }
 
 variable "processor_memory_mb" {

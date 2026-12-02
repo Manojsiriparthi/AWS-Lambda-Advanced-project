@@ -191,17 +191,6 @@ variable "aurora_max_capacity" {
   }
 }
 
-variable "lambda_reserved_concurrency_processor" {
-  description = "Reserved concurrency for tx-processor (cost and downstream load limit)."
-  type        = number
-  default     = 5
-
-  validation {
-    condition     = var.lambda_reserved_concurrency_processor >= 1 && var.lambda_reserved_concurrency_processor <= 1000
-    error_message = "Processor reserved concurrency must be between 1 and 1000."
-  }
-}
-
 variable "alarm_email" {
   description = "Email address subscribed to CloudWatch alarm notifications; empty disables email delivery."
   type        = string
