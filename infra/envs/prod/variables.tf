@@ -194,7 +194,7 @@ variable "aurora_max_capacity" {
 variable "lambda_reserved_concurrency_processor" {
   description = "Reserved concurrency for tx-processor (cost and downstream load limit)."
   type        = number
-  default     = 10
+  default     = 5
 
   validation {
     condition     = var.lambda_reserved_concurrency_processor >= 1 && var.lambda_reserved_concurrency_processor <= 1000

@@ -617,7 +617,7 @@ resource "aws_lambda_event_source_mapping" "sqs" {
 #
 # Errors     > 0  -> any failure reaching Bedrock or RDS
 # Duration   p95 > 100s -> approaching 120s timeout
-# Throttles  > 0  -> reserved_concurrency=10 ceiling hit
+# Throttles  > 0  -> reserved_concurrency=5 ceiling hit
 ###############################################################################
 
 resource "aws_sns_topic" "processor_alarms" {
