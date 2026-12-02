@@ -62,7 +62,6 @@ resource "aws_sqs_queue" "dlq" {
   name                       = "${var.name_prefix}-tx-dlq"
   message_retention_seconds  = 1209600
   visibility_timeout_seconds = 60
-  sqs_managed_sse_enabled    = false
   kms_master_key_id          = aws_kms_key.sqs.id
 
   tags = merge(local.common_tags, { Name = "${var.name_prefix}-tx-dlq" })
@@ -91,7 +90,6 @@ resource "aws_sqs_queue" "processing" {
   visibility_timeout_seconds = var.visibility_timeout_seconds
   message_retention_seconds  = var.message_retention_seconds
   receive_wait_time_seconds  = 20
-  sqs_managed_sse_enabled    = false
   kms_master_key_id          = aws_kms_key.sqs.id
 
   redrive_policy = jsonencode({

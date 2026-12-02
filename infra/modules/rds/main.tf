@@ -51,6 +51,12 @@ resource "aws_kms_alias" "secrets" {
 
 data "aws_caller_identity" "current" {}
 
+data "aws_rds_engine_version" "aurora_postgresql" {
+  engine  = "aurora-postgresql"
+  version = var.engine_version
+  latest  = true
+}
+
 ###############################################################################
 # MASTER CREDENTIALS - FULLY MANAGED BY RDS
 #
@@ -110,7 +116,7 @@ resource "aws_rds_cluster_parameter_group" "this" {
 resource "aws_rds_cluster" "this" {
   cluster_identifier = "${var.name_prefix}-aurora"
   engine             = "aurora-postgresql"
-  engine_version     = var.engine_version
+  engine_version     = data.aws_rds_engine_version.aurora_postgresql.version_actual
   database_name      = "fraudlens"
   master_username    = var.master_username
 

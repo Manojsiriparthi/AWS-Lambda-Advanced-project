@@ -82,6 +82,7 @@ resource "aws_cognito_user_pool" "this" {
     invite_message_template {
       email_subject = "Your FraudLens account is ready"
       email_message = "Username: {username} - temporary password: {####}"
+      sms_message   = "Username: {username} Temporary password: {####}"
     }
   }
 

@@ -52,9 +52,9 @@ variable "max_acu" {
 }
 
 variable "engine_version" {
-  description = "Aurora PostgreSQL version (16.x line has current pgvector)."
+  description = "Aurora PostgreSQL major version to select in the current region."
   type        = string
-  default     = "16.4"
+  default     = "16"
 }
 
 variable "master_username" {
