@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { Auth } from 'aws-amplify';
+import { Amplify } from 'aws-amplify';
+import {
+  fetchAuthSession,
+  getCurrentUser,
+  signIn as cognitoSignIn,
+  signOut as cognitoSignOut,
+} from 'aws-amplify/auth';
 import { config } from '../config.js';
 
 /**
@@ -19,11 +25,13 @@ const GROUP_ADMINS = 'fraudlens-admins';
 
 /** Configure Amplify once, only in real (non-mock) mode. */
 function initAmplify() {
-  Auth.configure({
+  Amplify.configure({
     Auth: {
-      region: config.cognito.region,
-      userPoolId: config.cognito.userPoolId,
-      userPoolWebClientId: config.cognito.userPoolClientId,
+      Cognito: {
+        userPoolId: config.cognito.userPoolId,
+        userPoolClientId: config.cognito.userPoolClientId,
+        loginWith: { email: true },
+      },
     },
   });
 }
@@ -44,8 +52,11 @@ export function AuthProvider({ children }) {
     initAmplify();
     (async () => {
       try {
-        const session = await Auth.currentAuthenticatedUser();
-        setUser(mapCognitoUser(session));
+        const [cognitoUser, session] = await Promise.all([
+          getCurrentUser(),
+          fetchAuthSession(),
+        ]);
+        setUser(mapCognitoUser(cognitoUser, session));
       } catch {
         setUser(null); // not signed in - fine, Login page will show
       } finally {
@@ -62,13 +73,21 @@ export function AuthProvider({ children }) {
       setUser(mockUser(username, role));
       return;
     }
-    const cognitoUser = await Auth.signIn(username, password);
-    setUser(mapCognitoUser(cognitoUser));
+    const result = await cognitoSignIn({ username, password });
+    if (!result.isSignedIn) {
+      throw new Error(`Cognito sign-in requires another step: ${result.nextStep.signInStep}`);
+    }
+
+    const [cognitoUser, session] = await Promise.all([
+      getCurrentUser(),
+      fetchAuthSession(),
+    ]);
+    setUser(mapCognitoUser(cognitoUser, session));
   }
 
   /** Clear the session. */
   async function signOut() {
-    if (!config.useMocks) await Auth.signOut();
+    if (!config.useMocks) await cognitoSignOut();
     setUser(null);
   }
 
@@ -86,14 +105,15 @@ export function AuthProvider({ children }) {
  * the admin-group check in the backend reads cognito:groups from the
  * access token's claims.
  */
-function mapCognitoUser(cognitoUser) {
-  const session = cognitoUser.signInUserSession;
-  const groups = session?.accessToken?.payload['cognito:groups'] ?? [];
+function mapCognitoUser(cognitoUser, session) {
+  const accessToken = session.tokens?.accessToken;
+  const groupsClaim = accessToken?.payload['cognito:groups'];
+  const groups = Array.isArray(groupsClaim) ? groupsClaim : [];
   const role = groups.includes(GROUP_ADMINS) ? 'admin' : 'viewer';
   return {
-    username: cognitoUser.attributes?.email ?? cognitoUser.username,
+    username: cognitoUser.signInDetails?.loginId ?? cognitoUser.username,
     role,
-    token: session?.accessToken?.getJwtToken?.() ?? null,
+    token: accessToken?.toString() ?? null,
   };
 }
 
