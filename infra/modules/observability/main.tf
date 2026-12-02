@@ -501,8 +501,10 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "metric", x = 0, y = 1, width = 8, height = 6,
         properties = {
-          title  = "SQS Queue Depth"
-          period = 300, stat = "Maximum", view = "timeSeries"
+          region      = var.region
+          annotations = { horizontal = [] }
+          title       = "SQS Queue Depth"
+          period      = 300, stat = "Maximum", view = "timeSeries"
           metrics = [
             ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.sqs_queue_name],
             ["AWS/SQS", "ApproximateNumberOfMessagesVisible", "QueueName", var.dlq_name, { color = "#d62728", label = "DLQ" }]
@@ -514,8 +516,10 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "metric", x = 8, y = 1, width = 8, height = 6,
         properties = {
-          title  = "SQS Age of Oldest Message (s)"
-          period = 300, stat = "Maximum", view = "timeSeries"
+          region      = var.region
+          annotations = { horizontal = [] }
+          title       = "SQS Age of Oldest Message (s)"
+          period      = 300, stat = "Maximum", view = "timeSeries"
           metrics = [
             ["AWS/SQS", "ApproximateAgeOfOldestMessage", "QueueName", var.sqs_queue_name]
           ]
@@ -526,8 +530,10 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "metric", x = 16, y = 1, width = 8, height = 6,
         properties = {
-          title  = "tx-processor: Invocations vs Errors"
-          period = 300, stat = "Sum", view = "timeSeries"
+          region      = var.region
+          annotations = { horizontal = [] }
+          title       = "tx-processor: Invocations vs Errors"
+          period      = 300, stat = "Sum", view = "timeSeries"
           metrics = [
             ["AWS/Lambda", "Invocations", "FunctionName", var.tx_processor_function_name, "Resource", var.tx_processor_alias_arn],
             ["AWS/Lambda", "Errors", "FunctionName", var.tx_processor_function_name, "Resource", var.tx_processor_alias_arn, { color = "#d62728" }]
@@ -539,8 +545,10 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "metric", x = 0, y = 7, width = 8, height = 6,
         properties = {
-          title  = "Bedrock Token Usage"
-          period = 300, stat = "Sum", view = "timeSeries"
+          region      = var.region
+          annotations = { horizontal = [] }
+          title       = "Bedrock Token Usage"
+          period      = 300, stat = "Sum", view = "timeSeries"
           metrics = [
             ["FraudLens/GenAI", "BedrockInputTokens", { label = "Input tokens" }],
             ["FraudLens/GenAI", "BedrockOutputTokens", { label = "Output tokens", color = "#2ca02c" }]
@@ -552,8 +560,10 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "metric", x = 8, y = 7, width = 8, height = 6,
         properties = {
-          title  = "Bedrock Invocation Latency (ms)"
-          period = 300, stat = "Average", view = "timeSeries"
+          region      = var.region
+          annotations = { horizontal = [] }
+          title       = "Bedrock Invocation Latency (ms)"
+          period      = 300, stat = "Average", view = "timeSeries"
           metrics = [
             ["FraudLens/GenAI", "BedrockLatencyMs"]
           ]
@@ -564,8 +574,10 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "metric", x = 16, y = 7, width = 8, height = 6,
         properties = {
-          title  = "Bedrock Throttles + Guardrail Blocks"
-          period = 300, stat = "Sum", view = "timeSeries"
+          region      = var.region
+          annotations = { horizontal = [] }
+          title       = "Bedrock Throttles + Guardrail Blocks"
+          period      = 300, stat = "Sum", view = "timeSeries"
           metrics = [
             ["AWS/Bedrock", "InvocationThrottles", "ModelId", "us.amazon.nova-pro-v1:0", { label = "Throttles" }],
             ["AWS/Bedrock", "GuardrailIntervention", { label = "Guardrail blocks", color = "#d62728" }]
@@ -577,8 +589,10 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "metric", x = 0, y = 13, width = 8, height = 6,
         properties = {
-          title  = "api-query p95 Duration (ms)"
-          period = 300, stat = "p95", view = "timeSeries"
+          region      = var.region
+          annotations = { horizontal = [] }
+          title       = "api-query p95 Duration (ms)"
+          period      = 300, stat = "p95", view = "timeSeries"
           metrics = [
             ["AWS/Lambda", "Duration", "FunctionName", var.api_query_function_name, "Resource", var.api_query_alias_arn]
           ]
@@ -589,8 +603,10 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "metric", x = 8, y = 13, width = 8, height = 6,
         properties = {
-          title  = "Lambda Concurrent Executions"
-          period = 60, stat = "Maximum", view = "timeSeries"
+          region      = var.region
+          annotations = { horizontal = [] }
+          title       = "Lambda Concurrent Executions"
+          period      = 60, stat = "Maximum", view = "timeSeries"
           metrics = [
             ["AWS/Lambda", "ConcurrentExecutions", "FunctionName", var.tx_processor_function_name, { label = "tx-processor" }],
             ["AWS/Lambda", "ConcurrentExecutions", "FunctionName", var.api_query_function_name, { label = "api-query" }]
@@ -602,8 +618,10 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "metric", x = 16, y = 13, width = 8, height = 6,
         properties = {
-          title  = "RDS CPU % + Connections"
-          period = 300, stat = "Average", view = "timeSeries"
+          region      = var.region
+          annotations = { horizontal = [] }
+          title       = "RDS CPU % + Connections"
+          period      = 300, stat = "Average", view = "timeSeries"
           metrics = [
             ["AWS/RDS", "CPUUtilization", "DBClusterIdentifier", var.rds_cluster_id, { label = "CPU %" }],
             ["AWS/RDS", "DatabaseConnections", "DBClusterIdentifier", var.rds_cluster_id, { yAxis = "right", label = "Connections" }]
@@ -615,8 +633,10 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
       {
         type = "metric", x = 0, y = 19, width = 8, height = 6,
         properties = {
-          title  = "RDS Replica Lag (ms)"
-          period = 60, stat = "Maximum", view = "timeSeries"
+          region      = var.region
+          annotations = { horizontal = [] }
+          title       = "RDS Replica Lag (ms)"
+          period      = 60, stat = "Maximum", view = "timeSeries"
           metrics = [
             ["AWS/RDS", "AuroraReplicaLag", "DBClusterIdentifier", var.rds_cluster_id]
           ]
@@ -629,11 +649,11 @@ resource "aws_cloudwatch_dashboard" "fraudlens" {
         properties = {
           title = "All Alarms Overview"
           alarms = [
-            "arn:aws:cloudwatch:${var.region}:*:alarm:${var.name_prefix}-dlq-not-empty",
-            "arn:aws:cloudwatch:${var.region}:*:alarm:${var.name_prefix}-tx-processor-errors",
-            "arn:aws:cloudwatch:${var.region}:*:alarm:${var.name_prefix}-bedrock-throttles",
-            "arn:aws:cloudwatch:${var.region}:*:alarm:${var.name_prefix}-rds-cpu",
-            "arn:aws:cloudwatch:${var.region}:*:alarm:${var.name_prefix}-api-query-errors",
+            aws_cloudwatch_metric_alarm.dlq_depth.arn,
+            aws_cloudwatch_metric_alarm.tx_processor_errors.arn,
+            aws_cloudwatch_metric_alarm.bedrock_throttles.arn,
+            aws_cloudwatch_metric_alarm.rds_cpu.arn,
+            aws_cloudwatch_metric_alarm.api_query_errors.arn,
           ]
         }
       }
