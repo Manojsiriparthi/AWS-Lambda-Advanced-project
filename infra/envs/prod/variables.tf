@@ -12,6 +12,12 @@ variable "region" {
   default     = "us-east-1"
 }
 
+variable "source_root" {
+  description = "Path to the Lambda source/build root, relative to infra/envs/prod unless absolute."
+  type        = string
+  default     = "../../../lambdas"
+}
+
 variable "dr_region" {
   description = "Disaster-recovery region holding the web replica."
   type        = string

@@ -111,7 +111,7 @@ resource "aws_sqs_queue" "processing" {
 ###############################################################################
 
 resource "aws_sqs_queue_policy" "s3_send" {
-  count     = var.data_bucket_arn != "" ? 1 : 0
+  count     = var.enable_s3_integration ? 1 : 0
   queue_url = aws_sqs_queue.processing.id
 
   policy = jsonencode({
@@ -141,7 +141,7 @@ resource "aws_sqs_queue_policy" "s3_send" {
 ###############################################################################
 
 resource "aws_s3_bucket_notification" "raw" {
-  count  = var.data_bucket_id != "" ? 1 : 0
+  count  = var.enable_s3_integration ? 1 : 0
   bucket = var.data_bucket_id
 
   queue {

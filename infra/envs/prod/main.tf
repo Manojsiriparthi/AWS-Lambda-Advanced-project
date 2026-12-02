@@ -51,11 +51,12 @@ module "s3" {
 module "sqs" {
   source = "../../modules/sqs"
 
-  name_prefix     = var.name_prefix
-  environment     = var.environment
-  account_id      = data.aws_caller_identity.current.account_id
-  data_bucket_id  = module.s3.data_bucket_id
-  data_bucket_arn = module.s3.data_bucket_arn
+  name_prefix           = var.name_prefix
+  environment           = var.environment
+  account_id            = data.aws_caller_identity.current.account_id
+  data_bucket_id        = module.s3.data_bucket_id
+  data_bucket_arn       = module.s3.data_bucket_arn
+  enable_s3_integration = true
 }
 
 # ---------------------------------------------------------------------------
@@ -139,6 +140,7 @@ module "lambda" {
   # Lambdas depend on the complete private network, including service endpoints.
   depends_on = [module.network]
 
+  source_root              = var.source_root
   name_prefix              = var.name_prefix
   environment              = var.environment
   private_app_subnet_ids   = module.network.private_app_subnet_ids
