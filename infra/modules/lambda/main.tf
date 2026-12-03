@@ -523,6 +523,12 @@ resource "aws_iam_role_policy" "processor_least" {
         Resource = ["*"]
       },
       {
+        Sid      = "ApplyFraudGuardrail"
+        Effect   = "Allow"
+        Action   = ["bedrock:ApplyGuardrail"]
+        Resource = [var.guardrail_arn]
+      },
+      {
         Sid      = "WriteOwnLogs"
         Effect   = "Allow"
         Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]

@@ -4,14 +4,14 @@ import { useApi } from '../api/client.js';
 
 /**
  * Admin-only data injector page.
- * Uploads a simulated batch (100 / 500 / 5000) of transactions to the S3
+ * Uploads a simulated batch (up to 100) of transactions to the S3
  * raw-transactions prefix - which then flows through the pipeline:
- * S3 -> dispatcher Lambda -> SQS -> tx-processor -> AI agent -> RDS.
+ * S3 -> SQS -> tx-processor -> AI agent -> RDS.
  */
 const BATCHES = [
-  { size: 100, label: 'Small', desc: '100 transactions — quick smoke test' },
-  { size: 500, label: 'Medium', desc: '500 transactions — normal load' },
-  { size: 5000, label: 'Large', desc: '5,000 transactions — SQS batching & concurrency test' },
+  { size: 25, label: 'Small', desc: '25 transactions — quick smoke test' },
+  { size: 50, label: 'Medium', desc: '50 transactions — normal load' },
+  { size: 100, label: 'Large', desc: '100 transactions — maximum synchronous batch' },
 ];
 
 export default function Injector() {
@@ -49,13 +49,13 @@ export default function Injector() {
       {/* Pipeline reminder strip */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-surface-700 bg-surface-800 p-4 text-xs text-slate-400">
         <span className="text-slate-500">Flow:</span>
-        {['Web UI', 'S3 /raw', 'Dispatcher λ', 'SQS', 'Processor λ', 'AI Agent', 'RDS'].map(
+        {['Web UI', 'S3 /raw', 'SQS', 'Processor λ', 'AI Agent', 'RDS'].map(
           (step, i) => (
             <React.Fragment key={step}>
               <span className="rounded-lg bg-surface-900 px-3 py-1.5 font-medium text-slate-200">
                 {step}
               </span>
-              {i < 6 && <span className="text-accent">→</span>}
+              {i < 5 && <span className="text-accent">→</span>}
             </React.Fragment>
           )
         )}

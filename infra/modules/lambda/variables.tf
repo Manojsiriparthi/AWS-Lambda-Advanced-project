@@ -151,6 +151,11 @@ variable "guardrail_id" {
   default     = ""
 }
 
+variable "guardrail_arn" {
+  description = "Bedrock guardrail ARN - scopes tx-processor ApplyGuardrail permission."
+  type        = string
+}
+
 variable "guardrail_version" {
   description = "Bedrock guardrail version."
   type        = string

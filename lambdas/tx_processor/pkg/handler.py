@@ -23,6 +23,7 @@ import logging
 import os
 import uuid
 import datetime
+from urllib.parse import unquote_plus
 
 import boto3
 import botocore
@@ -70,14 +71,23 @@ def _process(record):
             → invalid: raise exception → SQS retries → after 3: DLQ
     """
     s3_event = json.loads(record["body"])
+    if not isinstance(s3_event, dict):
+        raise ValueError("SQS message body must be an S3 event object")
+    s3_records = s3_event.get("Records")
+    if not isinstance(s3_records, list) or not s3_records:
+        raise ValueError("SQS message contains no S3 event records")
 
-    for s3_record in s3_event.get("Records", []):
+    for s3_record in s3_records:
         bucket = s3_record["s3"]["bucket"]["name"]
-        key    = s3_record["s3"]["object"]["key"]
+        key    = unquote_plus(s3_record["s3"]["object"]["key"])
 
         resp = s3.get_object(Bucket=bucket, Key=key)
         body = json.loads(resp["Body"].read())
+        if not isinstance(body, dict):
+            raise ValueError("S3 transaction file must contain a JSON object")
         txn  = body.get("transaction", {})
+        if not isinstance(txn, dict):
+            raise ValueError("'transaction' must be a JSON object")
 
         # --- VALIDATION (bad data fails here, NOT inside Bedrock) ---
         # Missing required fields → raises ValueError → SQS retry

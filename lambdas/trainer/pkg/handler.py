@@ -1,7 +1,7 @@
 """
 FraudLens trainer Lambda.
 
-Trigger  : EventBridge daily cron (02:30 UTC)
+Trigger  : EventBridge daily cron (18:50 UTC / 00:20 India time)
 Job      :
   1. Read curated training samples from S3 training-data/
   2. For each sample generate a Titan embedding
@@ -59,14 +59,32 @@ def handler(event, context):
             if not key.endswith(".json"):
                 continue
             try:
-                _process_sample(key)
-                processed += 1
-            except SkipSample as exc:
-                log.info(json.dumps({"event": "skip", "key": key, "reason": str(exc)}))
-                skipped += 1
+                samples = _load_samples(key)
             except Exception as exc:
                 log.exception("failed to process sample %s: %s", key, exc)
                 errors += 1
+                continue
+
+            if not samples:
+                log.info(json.dumps({"event": "skip", "key": key, "reason": "no samples"}))
+                skipped += 1
+                continue
+
+            for index, sample in enumerate(samples):
+                sample_key = key if len(samples) == 1 else f"{key}[{index}]"
+                try:
+                    _process_sample(sample)
+                    processed += 1
+                except SkipSample as exc:
+                    log.info(json.dumps({
+                        "event": "skip",
+                        "key": sample_key,
+                        "reason": str(exc),
+                    }))
+                    skipped += 1
+                except Exception as exc:
+                    log.exception("failed to process sample %s: %s", sample_key, exc)
+                    errors += 1
 
     summary = {
         "run_id":    run_id,
@@ -92,26 +110,46 @@ class SkipSample(Exception):
     """Non-fatal: the sample exists in S3 but can't be used yet."""
 
 
-def _process_sample(key):
-    """
-    Training sample format (S3 JSON):
-    {
-        "transaction_id": "TXN-...",
-        "final_status":   "APPROVED" | "REJECTED",
-        "transaction": { ... full txn fields ... }
-    }
-    """
-    resp   = s3.get_object(Bucket=DATA_BUCKET, Key=key)
-    sample = json.loads(resp["Body"].read())
+def _load_samples(key):
+    resp = s3.get_object(Bucket=DATA_BUCKET, Key=key)
+    data = json.loads(resp["Body"].read())
+    if isinstance(data, dict):
+        return [data]
+    if isinstance(data, list) and all(isinstance(sample, dict) for sample in data):
+        return data
+    raise ValueError("training file must contain a JSON object or an array of objects")
 
-    txn    = sample.get("transaction", {})
+
+def _process_sample(sample):
+    """
+    Each sample is an object containing transaction_id, final_status, and
+    transaction fields. _load_samples accepts one object or an array of them.
+    """
+    if not isinstance(sample, dict):
+        raise ValueError("training sample must be a JSON object")
+
+    txn = sample.get("transaction", {})
+    if not isinstance(txn, dict):
+        raise ValueError("'transaction' must be a JSON object")
     txn_id = txn.get("transaction_id") or sample.get("transaction_id")
-    status = sample.get("final_status", "").upper()
+    final_status = sample.get("final_status", "")
+    status = final_status.upper() if isinstance(final_status, str) else ""
 
     if not txn_id:
         raise SkipSample("no transaction_id in sample")
     if status not in ("APPROVED", "REJECTED", "PENDING"):
         raise SkipSample(f"invalid final_status '{status}'")
+
+    con = db.connection()
+    try:
+        rows = con.run(
+            "SELECT 1 FROM transactions WHERE transaction_id = :i",
+            i=txn_id,
+        )
+    finally:
+        con.close()
+    if not rows:
+        raise SkipSample(f"transaction_id {txn_id} not found in RDS yet")
 
     # Build a text representation for the embedding.
     text = (
@@ -130,16 +168,8 @@ def _process_sample(key):
     embedding = json.loads(resp_embed["body"].read())["embedding"]
 
     # Upsert embedding into the transactions table.
-    # The row must already exist (written by tx-processor); if not, skip.
     con = db.connection()
     try:
-        rows = con.run(
-            "SELECT 1 FROM transactions WHERE transaction_id = :i",
-            i=txn_id,
-        )
-        if not rows:
-            raise SkipSample(f"transaction_id {txn_id} not found in RDS yet")
-
         con.run(
             """
             UPDATE transactions
